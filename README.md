@@ -1,47 +1,87 @@
-# FlatFlow — SMD Group Project
+PetCare - SMD Group Project
 
-## Project Theme
+Project Description
 
-FlatFlow is a shared budgeting application for students living together.
+PetCare is an application where pet owners can manage all the important information about their pets in one place.
 
-The application helps roommates manage shared expenses, keep track of budgets, calculate who owes money, and view monthly spending reports.
+The idea is to make it easier for pet owners to keep track of their pets health, vaccinations, vet appointments and medications. Instead of having the information in different places, they can have everything organized in one application.
 
-Our group consists of five members. Each member is responsible for developing one module and has one shared responsibility within the team.
+Our group has 5 members, and each member will be responsible for developing one part of the application. We also have different responsibilities to make sure the project is organized and everyone contributes.
 
-## Modules and Responsibilities
+Team Members and Responsibilities
 
-| Member | GitHub Username | Module | Shared Team Job |
-|---|---|---|---|
-| Tobias | @TobiasVestlyBergh | Expenses | GitHub repository and project board management |
-| Reem | @reemmirza | Members | Project documentation |
-| Javi | @javiiregui | Budgets | Database coordination |
-| Daniela | @danielabachillerbracco | Settlements | Testing coordination |
-| Yosua | @yoszgar | Monthly Reports | API integration coordination |
+Member
 
-## Module Descriptions
+GitHub Username
 
-**1. Expenses**
+Module
 
-Manage shared expenses such as rent, groceries and electricity.
+Shared Responsibility
 
-**2. Members**
+Tobias
 
-Manage the roommates who use the application.
+@TobiasVestlyBergh
 
-**3. Budgets**
+Pet Profiles
 
-Allow roommates to set budgets and track spending limits.
+GitHub repository and project board
 
-**4. Settlements**
+Reem
 
-Calculate how much each roommate owes or should receive.
+@reemmirza
 
-**5. Monthly Reports**
+Owners
 
-Provide an overview of monthly expenses and spending.
+Documentation
 
-## Project Organization
+Javi
 
-We will use GitHub to organize our work. Each member will develop their own module, while the shared team repository will contain our project information, responsibilities and GitHub issues.
+@javiiregui
 
-Our project board will track the progress of all five modules.
+Vaccinations & Health Records
+
+Database
+
+Daniela
+
+@danielabachillerbracco
+
+Vet Appointments
+
+Testing
+
+Yosua
+
+@yoszgar
+
+Medications & Reminders
+
+API integration
+
+Modules
+
+1. Pet Profiles
+
+This module will allow users to add their pets and manage their information, such as name, age, breed and other details.
+
+2. Owners
+
+This module will manage the information about the pet owners and connect each owner to their pets.
+
+3. Vaccinations & Health Records
+
+This module will allow users to keep track of their pets vaccinations, medical history and other important health information.
+
+4. Vet Appointments
+
+This module will help users keep track of their vet appointments, including upcoming and previous appointments.
+
+5. Medications & Reminders
+
+This module will allow users to keep track of their pets medications and when they need to take them. It will also help remind owners about upcoming treatments.
+
+Project Organization
+
+We will use GitHub to organize the project and keep track of our progress. Each member will work on their own module, but we will also work together to make sure everything works as one application.
+
+We will use GitHub Issues and the project board to manage our tasks and see what still needs to be done.
