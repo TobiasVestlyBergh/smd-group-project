@@ -10,55 +10,13 @@ Our group has 5 members, and each member will be responsible for developing one 
 
 Team Members and Responsibilities
 
-Member
-
-GitHub Username
-
-Module
-
-Shared Responsibility
-
-Tobias
-
-@TobiasVestlyBergh
-
-Pet Profiles
-
-GitHub repository and project board
-
-Reem
-
-@reemmirza
-
-Owners
-
-Documentation
-
-Javi
-
-@javiiregui
-
-Vaccinations & Health Records
-
-Database
-
-Daniela
-
-@danielabachillerbracco
-
-Vet Appointments
-
-Testing
-
-Yosua
-
-@yoszgar
-
-Medications & Reminders
-
-API integration
-
-Modules
+| Member | GitHub Username | Module | Shared Responsibility |
+|---|---|---|---|
+| Tobias | @TobiasVestlyBergh | Pet Profiles | GitHub repository and project board |
+| Reem | @reemmirza | Owners | Documentation |
+| Javi | @javiiregui | Vaccinations & Health Records | Database |
+| Daniela | @danielabachillerbracco | Vet Appointments | Testing |
+| Yosua | @yoszgar | Medications & Reminders | API integration |
 
 1. Pet Profiles
 
