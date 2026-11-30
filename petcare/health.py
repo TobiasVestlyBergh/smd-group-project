@@ -1,7 +1,9 @@
 """Module 3: Vaccinations & Health Records (owner: Javi)."""
 
 import datetime
+from typing import Literal
 
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import Date, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,3 +25,30 @@ class HealthRecord(Base):
     next_due_date: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
     vet_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+# --- Request / response schemas ---------------------------------------------
+
+RecordType = Literal["vaccination", "checkup", "illness", "surgery"]
+
+
+class HealthRecordCreate(BaseModel):
+    pet_id: int = Field(gt=0)
+    record_type: RecordType
+    title: str = Field(min_length=1, max_length=100)
+    record_date: datetime.date
+    next_due_date: datetime.date | None = None
+    vet_name: str | None = Field(default=None, max_length=100)
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def next_due_after_record_date(self):
+        if self.next_due_date is not None and self.next_due_date <= self.record_date:
+            raise ValueError("next_due_date must be after record_date")
+        return self
+
+
+class HealthRecordRead(HealthRecordCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
