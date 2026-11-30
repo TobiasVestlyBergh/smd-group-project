@@ -14,7 +14,7 @@ Team Members and Responsibilities
 |---|---|---|---|
 | Tobias | @TobiasVestlyBergh | Pet Profiles | GitHub repository and project board |
 | Reem | @reemmirza | Owners | Documentation |
-| Javi | @javiiregui | Vaccinations & Health Records | Database |
+| Javi | @JavIregui | Vaccinations & Health Records | Database |
 | Daniela | @danielabachillerbracco | Vet Appointments | Testing |
 | Yosua | @yoszgar | Medications & Reminders | API integration |
 
