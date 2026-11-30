@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import DateTime, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from petcare.database import Base, get_db
+from petcare.db import Base, get_session
 
 router = APIRouter(prefix="/api/medications", tags=["medications"])
 
@@ -105,7 +105,7 @@ def _utcnow() -> datetime:
 
 
 @router.post("/", response_model=MedicationRead, status_code=status.HTTP_201_CREATED)
-def create_medication(data: MedicationCreate, db: Session = Depends(get_db)):
+def create_medication(data: MedicationCreate, db: Session = Depends(get_session)):
     medication = Medication(**data.model_dump())
     db.add(medication)
     db.commit()
@@ -114,7 +114,7 @@ def create_medication(data: MedicationCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/", response_model=list[MedicationRead])
-def list_medications(pet_id: int | None = None, db: Session = Depends(get_db)):
+def list_medications(pet_id: int | None = None, db: Session = Depends(get_session)):
     query = select(Medication).order_by(Medication.start_at)
     if pet_id is not None:
         query = query.where(Medication.pet_id == pet_id)
@@ -126,7 +126,7 @@ def list_medications(pet_id: int | None = None, db: Session = Depends(get_db)):
 def list_reminders(
     pet_id: int | None = None,
     within_hours: int = Query(24, ge=1, le=24 * 14),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_session),
 ):
     now = _utcnow()
     cutoff = now + timedelta(hours=within_hours)

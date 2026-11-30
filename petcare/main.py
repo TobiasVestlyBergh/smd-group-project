@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from petcare.database import Base, engine
+from petcare.db import Base, engine
 from petcare.medications import router as medications_router
 
 app = FastAPI(title="PetCare")

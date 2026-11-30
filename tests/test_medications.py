@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from petcare.database import Base, get_db
+from petcare.db import Base, get_session
 from petcare.main import app
 from petcare.medications import Medication, next_dose_after
 
@@ -19,14 +19,14 @@ def client():
     Base.metadata.create_all(bind=engine)
     TestSession = sessionmaker(bind=engine)
 
-    def override_get_db():
+    def override_get_session():
         db = TestSession()
         try:
             yield db
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_session] = override_get_session
     yield TestClient(app)
     app.dependency_overrides.clear()
 
