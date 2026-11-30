@@ -5,7 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import Date, Integer, String, Text
+from sqlalchemy import Date, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from petcare.db import Base, get_session
@@ -67,3 +67,17 @@ def create_health_record(data: HealthRecordCreate, db: Session = Depends(get_ses
     db.commit()
     db.refresh(record)
     return record
+
+
+@router.get("/", response_model=list[HealthRecordRead])
+def list_health_records(
+    pet_id: int | None = None,
+    record_type: RecordType | None = None,
+    db: Session = Depends(get_session),
+):
+    query = select(HealthRecord).order_by(HealthRecord.record_date)
+    if pet_id is not None:
+        query = query.where(HealthRecord.pet_id == pet_id)
+    if record_type is not None:
+        query = query.where(HealthRecord.record_type == record_type)
+    return db.scalars(query).all()
