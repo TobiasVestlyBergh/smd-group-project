@@ -3,11 +3,14 @@
 import datetime
 from typing import Literal
 
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import Date, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from petcare.db import Base
+from petcare.db import Base, get_session
+
+router = APIRouter(prefix="/api/health", tags=["health"])
 
 # --- Database table ---------------------------------------------------------
 
@@ -52,3 +55,15 @@ class HealthRecordRead(HealthRecordCreate):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+
+
+# --- Routes -----------------------------------------------------------------
+
+
+@router.post("/", response_model=HealthRecordRead, status_code=status.HTTP_201_CREATED)
+def create_health_record(data: HealthRecordCreate, db: Session = Depends(get_session)):
+    record = HealthRecord(**data.model_dump())
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return record
