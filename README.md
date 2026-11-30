@@ -43,3 +43,53 @@ Project Organization
 We will use GitHub to organize the project and keep track of our progress. Each member will work on their own module, but we will also work together to make sure everything works as one application.
 
 We will use GitHub Issues and the project board to manage our tasks and see what still needs to be done.
+
+## Conventions agreement
+
+**Stack:** Python 3.14, uv, FastAPI, SQLAlchemy and SQLite. Ruff checks the code, and pytest will run the tests.
+
+**Package and files:** one package, `petcare`, in `src/petcare/`.
+
+| File | What it holds | Owner |
+|---|---|---|
+| `db.py` | the database connection and the shared `Base` for all tables | Javi |
+| `main.py` | the FastAPI app, which includes the router of every module | Yosua |
+| `pets.py` | Pet Profiles | Tobias |
+| `owners.py` | Owners | Reem |
+| `health.py` | Vaccinations & Health Records | Javi |
+| `appointments.py` | Vet Appointments | Daniela |
+| `medications.py` | Medications & Reminders | Yosua |
+
+**API routes:** every module has its own router under `/api/<module>/`, with at least `POST` (create one item, answers `201`) and `GET` (list the items, answers `200`):
+
+| Module | Route |
+|---|---|
+| Pet Profiles | `/api/pets/` |
+| Owners | `/api/owners/` |
+| Vaccinations & Health Records | `/api/health/` |
+| Vet Appointments | `/api/appointments/` |
+| Medications & Reminders | `/api/medications/` |
+
+**Database:** one shared SQLite database, `petcare.db`, created when the API starts. It is never committed (`*.db` is in `.gitignore`). Each module has its main entity as a table: `pets`, `owners`, `health_records`, `appointments`, `medications`.
+
+**IDs and links:** every table has an integer `id` as its primary key. A link to another table is a foreign key named `<thing>_id`. Each pet has exactly one owner: the `pets` table has `owner_id`, a foreign key to `owners.id`. Health records, appointments and medications each have `pet_id`, a foreign key to `pets.id`.
+
+**Money:** stored as a whole number of cents (an integer), and sent and received in the API as a decimal string, such as `"45.00"`. Never as a float.
+
+**Dates:** ISO format. A date is `YYYY-MM-DD` (`2026-12-01`), and a date with a time is `YYYY-MM-DDTHH:MM:SS` (`2026-12-01T10:30:00`).
+
+## How we work in one repository
+
+- Nobody pushes to `main`. Every change goes through a pull request from its own branch: `feature/<module>` for a module, `docs/<topic>` for documentation.
+- Each module arrives through its own pull request, opened by the owner of the module.
+- Every pull request is reviewed and approved by at least one other member before it is merged, and it is merged with **Create a merge commit**.
+- Each member changes only their own module's file. A change to a shared file (`db.py`, `main.py`, `pyproject.toml`, `uv.lock`) needs the approval of its owner.
+- `uv run ruff check` must pass before a pull request is opened.
+- Changes that affect another module (a new field, a renamed route) are discussed in the team chat first.
+
+## How to start the API
+
+    uv sync
+    uv run fastapi dev src/petcare/main.py
+
+Then open http://127.0.0.1:8000/docs to see and try every endpoint.
