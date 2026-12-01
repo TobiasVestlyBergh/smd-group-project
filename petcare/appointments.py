@@ -2,11 +2,19 @@
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import select
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from petcare.db import Base
+from petcare.db import Base, get_session
+
+router = APIRouter(prefix="/api/appointments", tags=["appointments"])
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
 
 CENT = Decimal("0.01")
 
@@ -43,7 +51,12 @@ class AppointmentOut(BaseModel):
 def to_cents(cost: Decimal | None) -> int | None:
     if cost is None:
         return None
-    return int(cost * 100)
+    if cost < 0:
+        raise ValueError("the cost can't be negative")
+    cents = cost * 100
+    if cents != int(cents):
+        raise ValueError("the cost can't have a fraction of a cent")
+    return int(cents)
 
 
 def from_cents(cents: int | None) -> Decimal | None:
@@ -61,3 +74,33 @@ def to_out(appointment: Appointment) -> AppointmentOut:
         reason=appointment.reason,
         cost=from_cents(appointment.cost_cents),
     )
+
+
+@router.post("/", status_code=201)
+def create_appointment(new: NewAppointment, session: SessionDep) -> AppointmentOut:
+    try:
+        cost_cents = to_cents(new.cost)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    appointment = Appointment(
+        pet_id=new.pet_id,
+        scheduled_at=new.scheduled_at,
+        vet_name=new.vet_name,
+        reason=new.reason,
+        cost_cents=cost_cents,
+    )
+    session.add(appointment)
+    session.commit()
+    session.refresh(appointment)
+    return to_out(appointment)
+
+
+@router.get("/")
+def list_appointments(
+    session: SessionDep, pet_id: int | None = None
+) -> list[AppointmentOut]:
+    query = select(Appointment).order_by(Appointment.scheduled_at)
+    if pet_id is not None:
+        query = query.where(Appointment.pet_id == pet_id)
+    appointments = session.scalars(query).all()
+    return [to_out(appointment) for appointment in appointments]
