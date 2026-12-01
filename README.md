@@ -48,7 +48,7 @@ We will use GitHub Issues and the project board to manage our tasks and see what
 
 **Stack:** Python 3.14, uv, FastAPI, SQLAlchemy and SQLite. Ruff checks the code, and pytest will run the tests.
 
-**Package and files:** one package, `petcare`, in `src/petcare/`.
+**Package and files:** one package, `petcare`, in the folder `petcare/`, at the root of the repository.
 
 | File | What it holds | Owner |
 |---|---|---|
@@ -90,6 +90,6 @@ We will use GitHub Issues and the project board to manage our tasks and see what
 ## How to start the API
 
     uv sync
-    uv run fastapi dev src/petcare/main.py
+    uv run fastapi dev petcare/main.py
 
 Then open http://127.0.0.1:8000/docs to see and try every endpoint.
