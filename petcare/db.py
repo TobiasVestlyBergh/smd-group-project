@@ -1,4 +1,10 @@
-# petcare/db.py (shared database setup)
+"""Shared database setup for PetCare.
+
+All modules use the same SQLite database (petcare.db).
+To create a table, make a class that inherits from Base.
+To use the database in a route, add: db: Session = Depends(get_session)
+"""
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -14,6 +20,7 @@ SessionLocal = sessionmaker(bind=engine)
 
 
 def get_session():
+    """Open a database session and close it when the request is done."""
     db = SessionLocal()
     try:
         yield db
