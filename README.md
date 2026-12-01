@@ -78,6 +78,8 @@ We will use GitHub Issues and the project board to manage our tasks and see what
 
 **Dates:** ISO format. A date is `YYYY-MM-DD` (`2026-12-01`), and a date with a time is `YYYY-MM-DDTHH:MM:SS` (`2026-12-01T10:30:00`).
 
+**Errors:** we follow the two kinds of invalid request from Session 8. `422` means the data has the wrong shape: a missing field or a wrong type, such as a date written `31/03/2026`. Pydantic answers it automatically, so our Pydantic models use plain types only (`name: str`, `age: int`), with no `Field(...)` limits or validators. `400` means the data breaks a business rule, such as an empty name, a negative age or an end date before the start date: each module checks it in its own code and stops with `HTTPException(400, "message")`. `404` means something doesn't exist, such as an `owner_id` with no owner.
+
 ## How we work in one repository
 
 - Nobody pushes to `main`. Every change goes through a pull request from its own branch: `feature/<module>` for a module, `docs/<topic>` for documentation.
