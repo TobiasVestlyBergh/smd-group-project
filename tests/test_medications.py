@@ -58,13 +58,30 @@ def test_list_filters_by_pet(client):
     assert len(client.get("/api/medications/?pet_id=2").json()) == 1
 
 
-def test_invalid_input_rejected(client):
+def test_business_rules_return_400(client):
     assert (
         client.post("/api/medications/", json=payload(frequency_hours=0)).status_code
-        == 422
+        == 400
     )
     bad_dates = payload(end_at="2025-12-31T08:00:00")
-    assert client.post("/api/medications/", json=bad_dates).status_code == 422
+    assert client.post("/api/medications/", json=bad_dates).status_code == 400
+    assert client.post("/api/medications/", json=payload(name="  ")).status_code == 400
+
+
+def test_wrong_shape_returns_422(client):
+    assert (
+        client.post(
+            "/api/medications/", json=payload(frequency_hours="often")
+        ).status_code
+        == 422
+    )
+    missing = payload()
+    del missing["name"]
+    assert client.post("/api/medications/", json=missing).status_code == 422
+
+
+def test_reminders_range_returns_400(client):
+    assert client.get("/api/medications/reminders?within_hours=0").status_code == 400
 
 
 def test_next_dose_calculation():

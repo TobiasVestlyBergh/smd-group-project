@@ -4,15 +4,16 @@ from datetime import UTC, datetime, timedelta
 from math import ceil
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import DateTime, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from petcare.db import Base, get_session
 
-router = APIRouter(prefix="/api/medications", tags=["medications"])
 SessionDep = Annotated[Session, Depends(get_session)]
+
+router = APIRouter(prefix="/api/medications", tags=["medications"])
 
 # --- Database table ---------------------------------------------------------
 
@@ -21,9 +22,7 @@ class Medication(Base):
     __tablename__ = "medications"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # Convention: foreign keys are named <thing>_id.
-    # TODO: once Tobias's pets table is merged, make this a real foreign key:
-    #   pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id"), index=True)
+    # TODO: make this a real foreign key to pets.id once we confirm the Pets table.
     pet_id: Mapped[int] = mapped_column(Integer, index=True)
     name: Mapped[str] = mapped_column(String(100))
     dosage: Mapped[str] = mapped_column(String(100))  # how much, e.g. "5 mg"
@@ -33,35 +32,17 @@ class Medication(Base):
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
-# --- Request / response schemas ---------------------------------------------
-
-
-def _to_naive_utc(value: datetime | None) -> datetime | None:
-    """Store everything as naive UTC so SQLite comparisons stay consistent."""
-    if value is not None and value.tzinfo is not None:
-        return value.astimezone(UTC).replace(tzinfo=None)
-    return value
+# --- Request / response schemas (plain types only) --------------------------
 
 
 class MedicationCreate(BaseModel):
-    pet_id: int = Field(gt=0)
-    name: str = Field(min_length=1, max_length=100)
-    dosage: str = Field(min_length=1, max_length=100)
-    frequency_hours: int = Field(gt=0, le=24 * 30)
+    pet_id: int
+    name: str
+    dosage: str
+    frequency_hours: int
     start_at: datetime
     end_at: datetime | None = None
     notes: str | None = None
-
-    @field_validator("start_at", "end_at")
-    @classmethod
-    def normalise_datetime(cls, value: datetime | None) -> datetime | None:
-        return _to_naive_utc(value)
-
-    @model_validator(mode="after")
-    def end_after_start(self):
-        if self.end_at is not None and self.end_at <= self.start_at:
-            raise ValueError("end_at must be after start_at")
-        return self
 
 
 class MedicationRead(MedicationCreate):
@@ -78,7 +59,18 @@ class ReminderRead(BaseModel):
     due_at: datetime
 
 
-# --- Reminder logic ---------------------------------------------------------
+# --- Helpers ----------------------------------------------------------------
+
+
+def to_naive_utc(value: datetime) -> datetime:
+    """Store everything as naive UTC so SQLite comparisons stay consistent."""
+    if value.tzinfo is not None:
+        return value.astimezone(UTC).replace(tzinfo=None)
+    return value
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 def next_dose_after(med: Medication, now: datetime) -> datetime | None:
@@ -98,45 +90,72 @@ def next_dose_after(med: Medication, now: datetime) -> datetime | None:
     return due
 
 
-def _utcnow() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
 # --- Routes -----------------------------------------------------------------
 
 
 @router.post("/", response_model=MedicationRead, status_code=status.HTTP_201_CREATED)
-def create_medication(data: MedicationCreate, db: SessionDep):
-    medication = Medication(**data.model_dump())
-    db.add(medication)
-    db.commit()
-    db.refresh(medication)
+def create_medication(data: MedicationCreate, session: SessionDep):
+    # Convert first, so naive and timezone-aware values can be compared.
+    start_at = to_naive_utc(data.start_at)
+    end_at = to_naive_utc(data.end_at) if data.end_at is not None else None
+
+    # Business rules -> 400 (wrong shape is already answered with 422 by Pydantic).
+    if data.pet_id <= 0:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "pet_id must be positive")
+    if not data.name.strip():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "name must not be empty")
+    if not data.dosage.strip():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "dosage must not be empty")
+    if data.frequency_hours <= 0:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "frequency_hours must be greater than 0"
+        )
+    if end_at is not None and end_at <= start_at:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "end_at must be after start_at"
+        )
+
+    medication = Medication(
+        pet_id=data.pet_id,
+        name=data.name,
+        dosage=data.dosage,
+        frequency_hours=data.frequency_hours,
+        start_at=start_at,
+        end_at=end_at,
+        notes=data.notes,
+    )
+    session.add(medication)
+    session.commit()
+    session.refresh(medication)
     return medication
 
 
 @router.get("/", response_model=list[MedicationRead])
-def list_medications(db: SessionDep, pet_id: int | None = None):
+def list_medications(session: SessionDep, pet_id: int | None = None):
     query = select(Medication).order_by(Medication.start_at)
     if pet_id is not None:
         query = query.where(Medication.pet_id == pet_id)
-    return db.scalars(query).all()
+    return session.scalars(query).all()
 
 
 # Stretch goal: "help owners remember upcoming treatments".
 @router.get("/reminders", response_model=list[ReminderRead])
 def list_reminders(
-    db: SessionDep,
-    pet_id: int | None = None,
-    within_hours: int = Query(24, ge=1, le=24 * 14),
+    session: SessionDep, pet_id: int | None = None, within_hours: int = 24
 ):
-    now = _utcnow()
+    if within_hours < 1 or within_hours > 24 * 14:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "within_hours must be between 1 and 336"
+        )
+
+    now = utcnow()
     cutoff = now + timedelta(hours=within_hours)
     query = select(Medication)
     if pet_id is not None:
         query = query.where(Medication.pet_id == pet_id)
 
     reminders = []
-    for med in db.scalars(query):
+    for med in session.scalars(query):
         due = next_dose_after(med, now)
         if due is not None and due <= cutoff:
             reminders.append(
