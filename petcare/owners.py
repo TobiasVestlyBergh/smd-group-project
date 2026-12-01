@@ -2,8 +2,8 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import String, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -37,11 +37,12 @@ class Owner(Base):
 
 
 class OwnerCreate(BaseModel):
-    """What the client sends to create an owner."""
+    """What the client sends to create an owner. Only the shape is checked here
+    (422); the business rules are checked in create_owner (400)."""
 
-    name: str = Field(min_length=1, max_length=100)
-    email: str = Field(min_length=3, max_length=200, pattern=r"^[^@\s]+@[^@\s]+$")
-    phone: str | None = Field(default=None, max_length=30)
+    name: str
+    email: str
+    phone: str | None = None
 
 
 class OwnerRead(OwnerCreate):
@@ -57,6 +58,10 @@ class OwnerRead(OwnerCreate):
 
 @router.post("/", response_model=OwnerRead, status_code=status.HTTP_201_CREATED)
 def create_owner(data: OwnerCreate, db: SessionDep):
+    if not data.name.strip():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Name cannot be empty")
+    if "@" not in data.email:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Email must contain @")
     owner = Owner(**data.model_dump())
     db.add(owner)
     db.commit()
