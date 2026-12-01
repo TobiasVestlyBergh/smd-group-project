@@ -1,0 +1,106 @@
+"""Module 4: Vet Appointments (owner: Daniela)"""
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from petcare.db import Base, get_session
+
+router = APIRouter(prefix="/api/appointments", tags=["appointments"])
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+CENT = Decimal("0.01")
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # TODO: when Tobias's pets table is merged, make this a foreign key to pets.id
+    pet_id: Mapped[int]
+    scheduled_at: Mapped[datetime]
+    vet_name: Mapped[str]
+    reason: Mapped[str]
+    cost_cents: Mapped[int | None]
+
+
+class NewAppointment(BaseModel):
+    pet_id: int
+    scheduled_at: datetime
+    vet_name: str
+    reason: str
+    cost: Decimal | None = None
+
+
+class AppointmentOut(BaseModel):
+    id: int
+    pet_id: int
+    scheduled_at: datetime
+    vet_name: str
+    reason: str
+    cost: Decimal | None
+
+
+def to_cents(cost: Decimal | None) -> int | None:
+    if cost is None:
+        return None
+    if cost < 0:
+        raise ValueError("the cost can't be negative")
+    cents = cost * 100
+    if cents != int(cents):
+        raise ValueError("the cost can't have a fraction of a cent")
+    return int(cents)
+
+
+def from_cents(cents: int | None) -> Decimal | None:
+    if cents is None:
+        return None
+    return (Decimal(cents) / 100).quantize(CENT)
+
+
+def to_out(appointment: Appointment) -> AppointmentOut:
+    return AppointmentOut(
+        id=appointment.id,
+        pet_id=appointment.pet_id,
+        scheduled_at=appointment.scheduled_at,
+        vet_name=appointment.vet_name,
+        reason=appointment.reason,
+        cost=from_cents(appointment.cost_cents),
+    )
+
+
+@router.post("/", status_code=201)
+def create_appointment(new: NewAppointment, session: SessionDep) -> AppointmentOut:
+    try:
+        cost_cents = to_cents(new.cost)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    appointment = Appointment(
+        pet_id=new.pet_id,
+        scheduled_at=new.scheduled_at,
+        vet_name=new.vet_name,
+        reason=new.reason,
+        cost_cents=cost_cents,
+    )
+    session.add(appointment)
+    session.commit()
+    session.refresh(appointment)
+    return to_out(appointment)
+
+
+@router.get("/")
+def list_appointments(
+    session: SessionDep, pet_id: int | None = None
+) -> list[AppointmentOut]:
+    query = select(Appointment).order_by(Appointment.scheduled_at)
+    if pet_id is not None:
+        query = query.where(Appointment.pet_id == pet_id)
+    appointments = session.scalars(query).all()
+    return [to_out(appointment) for appointment in appointments]
