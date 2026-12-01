@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from math import ceil
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -11,7 +12,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from petcare.db import Base, get_session
 
 router = APIRouter(prefix="/api/medications", tags=["medications"])
-
+SessionDep = Annotated[Session, Depends(get_session)]
 
 # --- Database table ---------------------------------------------------------
 
@@ -105,7 +106,7 @@ def _utcnow() -> datetime:
 
 
 @router.post("/", response_model=MedicationRead, status_code=status.HTTP_201_CREATED)
-def create_medication(data: MedicationCreate, db: Session = Depends(get_session)):
+def create_medication(data: MedicationCreate, db: SessionDep):
     medication = Medication(**data.model_dump())
     db.add(medication)
     db.commit()
@@ -114,7 +115,7 @@ def create_medication(data: MedicationCreate, db: Session = Depends(get_session)
 
 
 @router.get("/", response_model=list[MedicationRead])
-def list_medications(pet_id: int | None = None, db: Session = Depends(get_session)):
+def list_medications(db: SessionDep, pet_id: int | None = None):
     query = select(Medication).order_by(Medication.start_at)
     if pet_id is not None:
         query = query.where(Medication.pet_id == pet_id)
@@ -124,9 +125,9 @@ def list_medications(pet_id: int | None = None, db: Session = Depends(get_sessio
 # Stretch goal: "help owners remember upcoming treatments".
 @router.get("/reminders", response_model=list[ReminderRead])
 def list_reminders(
+    db: SessionDep,
     pet_id: int | None = None,
     within_hours: int = Query(24, ge=1, le=24 * 14),
-    db: Session = Depends(get_session),
 ):
     now = _utcnow()
     cutoff = now + timedelta(hours=within_hours)
