@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ForeignKey, String, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -33,9 +33,9 @@ class Pet(Base):
 class PetCreate(BaseModel):
     """What the client sends to create a pet."""
 
-    name: str = Field(min_length=1, max_length=100)
-    age: int = Field(ge=0)
-    breed: str = Field(min_length=1, max_length=100)
+    name: str
+    age: int
+    breed: str
     owner_id: int
 
 
@@ -51,8 +51,14 @@ class PetRead(PetCreate):
 
 @router.post("/", response_model=PetRead, status_code=status.HTTP_201_CREATED)
 def create_pet(data: PetCreate, db: SessionDep):
+    if data.age < 0:
+        raise HTTPException(400, "Age cannot be negative")
+
+    if data.name == "":
+        raise HTTPException(400, "Name cannot be empty")
+
     if db.get(Owner, data.owner_id) is None:
-        raise HTTPException(status_code=404, detail="Owner not found")
+        raise HTTPException(404, "Owner not found")
 
     pet = Pet(**data.model_dump())
     db.add(pet)
