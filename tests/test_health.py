@@ -71,18 +71,27 @@ def test_list_is_ordered_by_date(client):
     assert dates == ["2026-06-01", "2026-12-01"]
 
 
-def test_invalid_input_rejected(client):
-    assert client.post("/api/health/", json=payload(pet_id=0)).status_code == 422
-    assert client.post("/api/health/", json=payload(title="")).status_code == 422
-    assert (
-        client.post("/api/health/", json=payload(record_type="haircut")).status_code
-        == 422
-    )
+def test_wrong_shape_returns_422(client):
+    # Pydantic rejects missing fields and wrong types by itself.
+    data = payload()
+    del data["title"]
+    assert client.post("/api/health/", json=data).status_code == 422
+    bad_date = payload(record_date="31/03/2026")
+    assert client.post("/api/health/", json=bad_date).status_code == 422
+
+
+def test_broken_business_rules_return_400(client):
+    assert client.post("/api/health/", json=payload(title="")).status_code == 400
+    bad_type = payload(record_type="haircut")
+    assert client.post("/api/health/", json=bad_type).status_code == 400
 
 
 def test_next_due_date_must_be_after_record_date(client):
     bad_dates = payload(record_date="2026-12-01", next_due_date="2026-11-01")
-    assert client.post("/api/health/", json=bad_dates).status_code == 422
+    assert client.post("/api/health/", json=bad_dates).status_code == 400
+
+    same_day = payload(record_date="2026-12-01", next_due_date="2026-12-01")
+    assert client.post("/api/health/", json=same_day).status_code == 400
 
     good_dates = payload(record_date="2026-12-01", next_due_date="2027-12-01")
     assert client.post("/api/health/", json=good_dates).status_code == 201

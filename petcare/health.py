@@ -1,16 +1,18 @@
 """Module 3: Vaccinations & Health Records (owner: Javi)."""
 
 import datetime
-from typing import Literal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Date, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from petcare.db import Base, get_session
 
 router = APIRouter(prefix="/api/health", tags=["health"])
+
+SessionDep = Annotated[Session, Depends(get_session)]
 
 # --- Database table ---------------------------------------------------------
 
@@ -32,26 +34,24 @@ class HealthRecord(Base):
 
 # --- Request / response schemas ---------------------------------------------
 
-RecordType = Literal["vaccination", "checkup", "illness", "surgery"]
+RECORD_TYPES = ["vaccination", "checkup", "illness", "surgery"]
 
 
 class HealthRecordCreate(BaseModel):
-    pet_id: int = Field(gt=0)
-    record_type: RecordType
-    title: str = Field(min_length=1, max_length=100)
+    """What the client sends to create a health record."""
+
+    pet_id: int
+    record_type: str
+    title: str
     record_date: datetime.date
     next_due_date: datetime.date | None = None
-    vet_name: str | None = Field(default=None, max_length=100)
+    vet_name: str | None = None
     notes: str | None = None
-
-    @model_validator(mode="after")
-    def next_due_after_record_date(self):
-        if self.next_due_date is not None and self.next_due_date <= self.record_date:
-            raise ValueError("next_due_date must be after record_date")
-        return self
 
 
 class HealthRecordRead(HealthRecordCreate):
+    """What the API returns: a stored health record, with its id."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -61,23 +61,34 @@ class HealthRecordRead(HealthRecordCreate):
 
 
 @router.post("/", response_model=HealthRecordRead, status_code=status.HTTP_201_CREATED)
-def create_health_record(data: HealthRecordCreate, db: Session = Depends(get_session)):
+def create_health_record(data: HealthRecordCreate, session: SessionDep):
+    if data.record_type not in RECORD_TYPES:
+        raise HTTPException(
+            400, f"record_type must be one of: {', '.join(RECORD_TYPES)}"
+        )
+
+    if data.title == "":
+        raise HTTPException(400, "Title cannot be empty")
+
+    if data.next_due_date is not None and data.next_due_date <= data.record_date:
+        raise HTTPException(400, "next_due_date must be after record_date")
+
     record = HealthRecord(**data.model_dump())
-    db.add(record)
-    db.commit()
-    db.refresh(record)
+    session.add(record)
+    session.commit()
+    session.refresh(record)
     return record
 
 
 @router.get("/", response_model=list[HealthRecordRead])
 def list_health_records(
+    session: SessionDep,
     pet_id: int | None = None,
-    record_type: RecordType | None = None,
-    db: Session = Depends(get_session),
+    record_type: str | None = None,
 ):
     query = select(HealthRecord).order_by(HealthRecord.record_date)
     if pet_id is not None:
         query = query.where(HealthRecord.pet_id == pet_id)
     if record_type is not None:
         query = query.where(HealthRecord.record_type == record_type)
-    return db.scalars(query).all()
+    return session.scalars(query).all()
