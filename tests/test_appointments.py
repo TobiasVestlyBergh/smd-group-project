@@ -1,0 +1,146 @@
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from petcare.appointments import from_cents, to_cents
+from petcare.db import Base, get_session
+from petcare.main import app
+
+# Fixtures
+
+
+@pytest.fixture
+def client():
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    TestSession = sessionmaker(bind=engine)
+
+    def get_test_session():
+        session = TestSession()
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_session] = get_test_session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def appointment(**changes):
+    data = {
+        "pet_id": 1,
+        "scheduled_at": "2026-12-10T10:30:00",
+        "vet_name": "Dr. López",
+        "reason": "Annual check-up",
+        "cost": "45.00",
+    }
+    data.update(changes)
+    return data
+
+
+# Money: the pure functions
+
+
+def test_euros_are_stored_as_cents():
+    assert to_cents(Decimal("45.00")) == 4500
+    assert to_cents(Decimal("19.99")) == 1999
+
+
+def test_cents_are_shown_as_euros_with_two_decimals():
+    assert str(from_cents(4500)) == "45.00"
+    assert str(from_cents(5)) == "0.05"
+
+
+def test_no_cost_stays_empty():
+    assert to_cents(None) is None
+    assert from_cents(None) is None
+
+
+def test_a_free_visit_is_allowed():
+    assert to_cents(Decimal("0.00")) == 0
+
+
+def test_a_negative_cost_is_refused():
+    with pytest.raises(ValueError, match="can't be negative"):
+        to_cents(Decimal("-20.00"))
+
+
+def test_a_fraction_of_a_cent_is_refused():
+    with pytest.raises(ValueError, match="fraction of a cent"):
+        to_cents(Decimal("45.005"))
+
+
+# The API
+
+
+def test_create_an_appointment(client):
+    response = client.post("/api/appointments/", json=appointment())
+    assert response.status_code == 201
+    assert response.json() == {
+        "id": 1,
+        "pet_id": 1,
+        "scheduled_at": "2026-12-10T10:30:00",
+        "vet_name": "Dr. López",
+        "reason": "Annual check-up",
+        "cost": "45.00",
+    }
+
+
+def test_the_cost_is_optional(client):
+    new = appointment()
+    del new["cost"]
+    response = client.post("/api/appointments/", json=new)
+    assert response.status_code == 201
+    assert response.json()["cost"] is None
+
+
+def test_the_list_is_empty_at_the_start(client):
+    response = client.get("/api/appointments/")
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_the_list_shows_the_earliest_appointment_first(client):
+    client.post(
+        "/api/appointments/", json=appointment(scheduled_at="2026-12-10T10:30:00")
+    )
+    client.post(
+        "/api/appointments/", json=appointment(scheduled_at="2026-12-05T09:00:00")
+    )
+    dates = [a["scheduled_at"] for a in client.get("/api/appointments/").json()]
+    assert dates == ["2026-12-05T09:00:00", "2026-12-10T10:30:00"]
+
+
+def test_the_list_can_be_filtered_by_pet(client):
+    client.post("/api/appointments/", json=appointment(pet_id=1))
+    client.post("/api/appointments/", json=appointment(pet_id=2))
+    listed = client.get("/api/appointments/?pet_id=2").json()
+    assert len(listed) == 1
+    assert listed[0]["pet_id"] == 2
+
+
+def test_a_negative_cost_gets_400_and_is_not_saved(client):
+    response = client.post("/api/appointments/", json=appointment(cost="-20.00"))
+    assert response.status_code == 400
+    assert response.json()["detail"] == "the cost can't be negative"
+    assert client.get("/api/appointments/").json() == []
+
+
+def test_a_fraction_of_a_cent_gets_400(client):
+    response = client.post("/api/appointments/", json=appointment(cost="45.005"))
+    assert response.status_code == 400
+    assert response.json()["detail"] == "the cost can't have a fraction of a cent"
+
+
+def test_a_date_in_the_wrong_format_gets_422(client):
+    response = client.post(
+        "/api/appointments/", json=appointment(scheduled_at="31/12/2026")
+    )
+    assert response.status_code == 422
