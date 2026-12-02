@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,6 +9,11 @@ from sqlalchemy.pool import StaticPool
 from petcare.db import Base, get_session
 from petcare.main import app
 from petcare.medications import Medication, next_dose_after
+
+
+def utc(*args):
+    """Naive UTC datetime, like the values the app stores."""
+    return datetime(*args, tzinfo=UTC).replace(tzinfo=None)
 
 
 @pytest.fixture()
@@ -90,9 +95,9 @@ def test_next_dose_calculation():
         name="X",
         dosage="1",
         frequency_hours=12,
-        start_at=datetime(2026, 1, 1, 8),
+        start_at=utc(2026, 1, 1, 8),
     )
-    assert next_dose_after(med, datetime(2026, 1, 1, 9)) == datetime(2026, 1, 1, 20)
+    assert next_dose_after(med, utc(2026, 1, 1, 9)) == utc(2026, 1, 1, 20)
 
-    med.end_at = datetime(2026, 1, 1, 10)
-    assert next_dose_after(med, datetime(2026, 1, 1, 9)) is None
+    med.end_at = utc(2026, 1, 1, 10)
+    assert next_dose_after(med, utc(2026, 1, 1, 9)) is None
