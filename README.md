@@ -72,7 +72,7 @@ We will use GitHub Issues and the project board to manage our tasks and see what
 
 **Database:** one shared SQLite database, `petcare.db`, created when the API starts. It is never committed (`*.db` is in `.gitignore`). Each module has its main entity as a table: `pets`, `owners`, `health_records`, `appointments`, `medications`.
 
-**IDs and links:** every table has an integer `id` as its primary key. A link to another table is a foreign key named `<thing>_id`. Each pet has exactly one owner: the `pets` table has `owner_id`, a foreign key to `owners.id`. Health records, appointments and medications each have `pet_id`, a foreign key to `pets.id`.
+**IDs and links:** every table has an integer `id` as its primary key. A link to another table is a foreign key named `<thing>_id`. Each pet has exactly one owner: the `pets` table has `owner_id`, a foreign key to `owners.id`. Health records, appointments and medications each have `pet_id`, which will become a foreign key to `pets.id`.
 
 **Money:** stored as a whole number of cents (an integer), and sent and received in the API as a decimal string, such as `"45.00"`. Never as a float.
 
