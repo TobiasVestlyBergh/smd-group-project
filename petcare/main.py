@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from petcare.appointments import router as appointments_router
 from petcare.db import Base, engine
@@ -8,6 +9,18 @@ from petcare.owners import router as owners_router
 from petcare.pets import router as pets_router
 
 app = FastAPI(title="PetCare")
+
+
+CORS_ORIGINS = ["http://localhost:5500", "http://127.0.0.1:5500"]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Content-Type"],
+)
+
+
 app.include_router(health_router)
 app.include_router(appointments_router)
 app.include_router(medications_router)
