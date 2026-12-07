@@ -1,66 +1,86 @@
-PetCare - SMD Group Project
+# PetCare - SMD Group Project
 
-Project Description
+## Project Description
 
-PetCare is an application where pet owners can manage all the important information about their pets in one place.
+PetCare is a financial and health management application where pet owners can manage their pets' health, vaccinations, vet appointments, medications and related expenses in one place.
 
-The idea is to make it easier for pet owners to keep track of their pets health, vaccinations, vet appointments and medications. Instead of having the information in different places, they can have everything organized in one application.
+The application will include a financial dashboard where owners can see how much they spend on each pet per month and per year.
 
-Our group has 5 members, and each member will be responsible for developing one part of the application. We also have different responsibilities to make sure the project is organized and everyone contributes.
+Our group has 5 members, and each member is responsible for one module and one shared part of the application.
 
-Team Members and Responsibilities
+## Team Members and Responsibilities
 
 | Member | GitHub Username | Module | Shared Responsibility |
 |---|---|---|---|
-| Tobias | @TobiasVestlyBergh | Pet Profiles | GitHub repository and project board |
-| Reem | @reemmirza | Owners | Documentation |
+| Tobias | @TobiasVestlyBergh | Pet Profiles | Frontend shell and dashboard |
+| Reem | @reemmirza | Owners | Cloud deployment |
 | Javi | @JavIregui | Vaccinations & Health Records | Database |
-| Daniela | @danielabachillerbracco | Vet Appointments | Testing |
-| Yosua | @yoszgar | Medications & Reminders | API integration |
+| Daniela | @danielabachillerbracco | Vet Appointments | Continuous integration |
+| Yosua | @yoszgar | Medications & Reminders | Containers and configuration |
 
-1. Pet Profiles
+## Modules and Calculated Results
 
-This module will allow users to add their pets and manage their information, such as name, age, breed and other details.
+### 1. Pet Profiles
 
-2. Owners
+Allows users to register their pets and manage information such as name, age and breed.
 
-This module will manage the information about the pet owners and connect each owner to their pets.
+**Calculated result:** Monthly and yearly expenses per pet by combining the costs from the other modules.
 
-3. Vaccinations & Health Records
+### 2. Owners
 
-This module will allow users to keep track of their pets vaccinations, medical history and other important health information.
+Manages information about pet owners and connects each owner to their pets.
 
-4. Vet Appointments
+**Calculated result:** Number of pets and total expenses per owner.
 
-This module will help users keep track of their vet appointments, including upcoming and previous appointments.
+### 3. Vaccinations & Health Records
 
-5. Medications & Reminders
+Keeps track of vaccinations, medical history and separately charged health expenses.
 
-This module will allow users to keep track of their pets medications and when they need to take them. It will also help remind owners about upcoming treatments.
+**Calculated result:** Total health-related expenses and the next upcoming vaccination date.
 
-Project Organization
+### 4. Vet Appointments
 
-We will use GitHub to organize the project and keep track of our progress. Each member will work on their own module, but we will also work together to make sure everything works as one application.
+Manages upcoming and previous vet appointments, including appointment fees.
 
-We will use GitHub Issues and the project board to manage our tasks and see what still needs to be done.
+**Calculated result:** Total monthly and yearly appointment expenses per pet.
+
+### 5. Medications & Reminders
+
+Manages medications, purchase costs, purchase dates and reminders for upcoming treatments.
+
+**Calculated result:** Total medication expenses per pet and the next scheduled medication dose.
+
+Each module will include CRUD operations, automated tests, a calculated result and its own frontend page.
+
+## Cross-module Feature
+
+The financial dashboard will combine information from all five modules to display monthly and yearly expenses per pet, total expenses per owner and a breakdown of expenses by category. The same expense will not be counted twice.
+
+## Shared Responsibilities
+
+- **Tobias:** Common frontend layout, navigation and financial dashboard.
+- **Reem:** Azure resources, cloud deployment and deployment costs.
+- **Javi:** Shared database, common Base, relationships and sample data.
+- **Daniela:** GitHub Actions workflow running Ruff and pytest.
+- **Yosua:** Dockerfile, Docker Compose, environment variables and `.env.example`.
 
 ## Conventions agreement
 
-**Stack:** Python 3.14, uv, FastAPI, SQLAlchemy and SQLite. Ruff checks the code, and pytest will run the tests.
+**Stack:** Python 3.14, uv, FastAPI, SQLAlchemy and SQLite. Ruff checks the code and pytest runs the tests. Docker Compose, GitHub Actions and Azure will be used for integration and deployment.
 
 **Package and files:** one package, `petcare`, in the folder `petcare/`, at the root of the repository.
 
 | File | What it holds | Owner |
 |---|---|---|
-| `db.py` | the database connection and the shared `Base` for all tables | Javi |
-| `main.py` | the FastAPI app, which includes the router of every module | Yosua |
+| `db.py` | Database connection and shared Base | Javi |
+| `main.py` | FastAPI application and routers | Yosua |
 | `pets.py` | Pet Profiles | Tobias |
 | `owners.py` | Owners | Reem |
 | `health.py` | Vaccinations & Health Records | Javi |
 | `appointments.py` | Vet Appointments | Daniela |
 | `medications.py` | Medications & Reminders | Yosua |
 
-**API routes:** every module has its own router under `/api/<module>/`, with at least `POST` (create one item, answers `201`) and `GET` (list the items, answers `200`):
+**API routes:** every module has its own router with endpoints under `/api/<module>/`.
 
 | Module | Route |
 |---|---|
@@ -70,28 +90,48 @@ We will use GitHub Issues and the project board to manage our tasks and see what
 | Vet Appointments | `/api/appointments/` |
 | Medications & Reminders | `/api/medications/` |
 
-**Database:** one shared SQLite database, `petcare.db`, created when the API starts. It is never committed (`*.db` is in `.gitignore`). Each module has its main entity as a table: `pets`, `owners`, `health_records`, `appointments`, `medications`.
+**Database:** one shared SQLite database, `petcare.db`, created when the API starts. It is never committed (`*.db` is in `.gitignore`). Each module has its own table: `pets`, `owners`, `health_records`, `appointments`, `medications`.
 
-**IDs and links:** every table has an integer `id` as its primary key. A link to another table is a foreign key named `<thing>_id`. Each pet has exactly one owner: the `pets` table has `owner_id`, a foreign key to `owners.id`. Health records, appointments and medications each have `pet_id`, which will become a foreign key to `pets.id`.
+**IDs and links:** every table has an integer `id` as its primary key. Foreign keys are named `<thing>_id`. Pets are connected to owners through `owner_id`. Health records, appointments and medications will be connected to pets through `pet_id`.
 
-**Money:** stored as a whole number of cents (an integer), and sent and received in the API as a decimal string, such as `"45.00"`. Never as a float.
+**Money:** all expenses are recorded in EUR, represented using `Decimal` in Python, stored as integer cents in the database and sent and received as decimal strings in the API. Never as a float.
 
-**Dates:** ISO format. A date is `YYYY-MM-DD` (`2026-12-01`), and a date with a time is `YYYY-MM-DDTHH:MM:SS` (`2026-12-01T10:30:00`).
+**Dates:** ISO format. Dates use `YYYY-MM-DD` and dates with time use `YYYY-MM-DDTHH:MM:SS`. Monthly and yearly expenses are calculated using the relevant expense date.
 
-**Errors:** we follow the two kinds of invalid request from Session 8. `422` means the data has the wrong shape: a missing field or a wrong type, such as a date written `31/03/2026`. Pydantic answers it automatically, so our Pydantic models use plain types only (`name: str`, `age: int`), with no `Field(...)` limits or validators. `400` means the data breaks a business rule, such as an empty name, a negative age or an end date before the start date: each module checks it in its own code and stops with `HTTPException(400, "message")`. `404` means something doesn't exist, such as an `owner_id` with no owner.
+**Errors:** following Session 8, Pydantic models use plain types without Field constraints or validators.
+
+- `200`: Successful retrieval.
+- `201`: Item created.
+- `204`: Item deleted.
+- `400`: Business rule violated.
+- `404`: Resource not found.
+- `422`: Missing field or incorrect data type.
 
 ## How we work in one repository
 
-- Nobody pushes to `main`. Every change goes through a pull request from its own branch: `feature/<module>` for a module, `docs/<topic>` for documentation.
-- Each module arrives through its own pull request, opened by the owner of the module.
-- Every pull request is reviewed and approved by at least one other member before it is merged, and it is merged with **Create a merge commit**.
-- Each member changes only their own module's file. A change to a shared file (`db.py`, `main.py`, `pyproject.toml`, `uv.lock`) needs the approval of its owner.
-- `uv run ruff check` must pass before a pull request is opened.
-- Changes that affect another module (a new field, a renamed route) are discussed in the team chat first.
+- Nobody pushes directly to `main`.
+- Every change goes through a separate branch and pull request.
+- Every pull request must be reviewed and approved by another member before merging using Create a merge commit.
+- Each member works on their own module. Changes to shared files require approval from their owner.
+- We use GitHub Issues and the project board to organize tasks.
+- Ruff, formatting and automated tests must pass before merging.
+- Changes affecting other modules are discussed in the team chat first.
 
 ## How to start the API
 
     uv sync
     uv run fastapi dev petcare/main.py
 
-Then open http://127.0.0.1:8000/docs to see and try every endpoint.
+Open http://127.0.0.1:8000/docs to see and test the endpoints.
+
+## How to run the checks
+
+    uv run ruff check
+    uv run ruff format --check
+    uv run pytest
+
+## Remaining Milestones
+
+**Milestone 3:** Updated financial theme, calculated results and shared responsibilities documented in the README. All modules integrated into one API and database, with `docker compose up` starting the application.
+
+**Milestone 4:** Completed financial functionality, CRUD, tests, frontend pages and financial dashboard. Application deployed on Azure with an image built through GitHub Actions and a five-minute recorded backup demonstration.
