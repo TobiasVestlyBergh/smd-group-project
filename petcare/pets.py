@@ -1,5 +1,6 @@
 """Module 1: Pet Profiles (owner: Tobias)."""
 
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,8 +8,10 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ForeignKey, String, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from petcare.appointments import Appointment, from_cents
 from petcare.db import Base, get_session
 from petcare.owners import Owner
+from petcare.pet_reports import calculate_vet_costs
 
 router = APIRouter(prefix="/api/pets", tags=["pets"])
 
@@ -27,7 +30,8 @@ class Pet(Base):
     breed: Mapped[str] = mapped_column(String(100))
     owner_id: Mapped[int] = mapped_column(ForeignKey("owners.id"))
 
-    # --- Request / response schemas ---------------------------------------------
+
+# --- Request / response schemas ---------------------------------------------
 
 
 class PetCreate(BaseModel):
@@ -46,7 +50,16 @@ class PetRead(PetCreate):
 
     id: int
 
-    # --- Routes -----------------------------------------------------------------
+
+class PetVetCosts(BaseModel):
+    pet_id: int
+    year: int
+    month: int
+    monthly_cost: Decimal
+    yearly_cost: Decimal
+
+
+# --- Routes -----------------------------------------------------------------
 
 
 @router.post("/", response_model=PetRead, status_code=status.HTTP_201_CREATED)
@@ -136,3 +149,26 @@ def delete_pet(pet_id: int, db: SessionDep):
 
     db.delete(pet)
     db.commit()
+
+
+@router.get("/{pet_id}/vet-costs", response_model=PetVetCosts)
+def get_pet_vet_costs(pet_id: int, year: int, month: int, db: SessionDep):
+    if db.get(Pet, pet_id) is None:
+        raise HTTPException(404, "Pet not found")
+
+    if month < 1 or month > 12:
+        raise HTTPException(400, "Month must be between 1 and 12")
+
+    appointments = db.scalars(
+        select(Appointment).where(Appointment.pet_id == pet_id)
+    ).all()
+
+    monthly_cents, yearly_cents = calculate_vet_costs(list(appointments), year, month)
+
+    return PetVetCosts(
+        pet_id=pet_id,
+        year=year,
+        month=month,
+        monthly_cost=from_cents(monthly_cents),
+        yearly_cost=from_cents(yearly_cents),
+    )
