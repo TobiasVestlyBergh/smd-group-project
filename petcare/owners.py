@@ -56,12 +56,25 @@ class OwnerRead(OwnerCreate):
 # --- Routes -----------------------------------------------------------------
 
 
-@router.post("/", response_model=OwnerRead, status_code=status.HTTP_201_CREATED)
-def create_owner(data: OwnerCreate, db: SessionDep):
+def check_owner_rules(data: OwnerCreate) -> None:
+    """Stop with 400 if the owner breaks a business rule."""
     if not data.name.strip():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Name cannot be empty")
     if "@" not in data.email:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Email must contain @")
+
+
+def find_owner(db: Session, owner_id: int) -> Owner:
+    """Return the owner, or stop with 404 if there is no owner with this id."""
+    owner = db.get(Owner, owner_id)
+    if owner is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Owner not found")
+    return owner
+
+
+@router.post("/", response_model=OwnerRead, status_code=status.HTTP_201_CREATED)
+def create_owner(data: OwnerCreate, db: SessionDep):
+    check_owner_rules(data)
     owner = Owner(**data.model_dump())
     db.add(owner)
     db.commit()
@@ -72,3 +85,33 @@ def create_owner(data: OwnerCreate, db: SessionDep):
 @router.get("/", response_model=list[OwnerRead])
 def list_owners(db: SessionDep):
     return db.scalars(select(Owner).order_by(Owner.id)).all()
+
+
+@router.get("/{owner_id}", response_model=OwnerRead)
+def get_owner(owner_id: int, db: SessionDep):
+    return find_owner(db, owner_id)
+
+
+@router.put("/{owner_id}", response_model=OwnerRead)
+def update_owner(owner_id: int, data: OwnerCreate, db: SessionDep):
+    owner = find_owner(db, owner_id)
+    check_owner_rules(data)
+    owner.name = data.name
+    owner.email = data.email
+    owner.phone = data.phone
+    db.commit()
+    db.refresh(owner)
+    return owner
+
+
+@router.delete("/{owner_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_owner(owner_id: int, db: SessionDep):
+    # Imported here, not at the top: pets.py already imports Owner from this file.
+    from petcare.pets import Pet
+
+    owner = find_owner(db, owner_id)
+    has_pets = db.scalars(select(Pet).where(Pet.owner_id == owner_id)).first()
+    if has_pets is not None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Owner still has pets")
+    db.delete(owner)
+    db.commit()
