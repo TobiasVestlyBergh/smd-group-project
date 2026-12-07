@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,23 +35,23 @@ def client():
 def test_monthly_and_yearly_vet_costs():
     appointments = [
         Appointment(
-            scheduled_at=datetime(2026, 12, 10),
+            scheduled_at=datetime(2026, 12, 10, tzinfo=UTC),
             cost_cents=4500,
         ),
         Appointment(
-            scheduled_at=datetime(2026, 12, 20),
+            scheduled_at=datetime(2026, 12, 20, tzinfo=UTC),
             cost_cents=7500,
         ),
         Appointment(
-            scheduled_at=datetime(2026, 11, 15),
+            scheduled_at=datetime(2026, 11, 15, tzinfo=UTC),
             cost_cents=5000,
         ),
         Appointment(
-            scheduled_at=datetime(2025, 12, 10),
+            scheduled_at=datetime(2025, 12, 10, tzinfo=UTC),
             cost_cents=3000,
         ),
         Appointment(
-            scheduled_at=datetime(2026, 12, 15),
+            scheduled_at=datetime(2026, 12, 15, tzinfo=UTC),
             cost_cents=None,
         ),
     ]
