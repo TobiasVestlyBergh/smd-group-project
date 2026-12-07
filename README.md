@@ -13,9 +13,9 @@ Our group has 5 members, and each member is responsible for one module and one s
 | Member | GitHub Username | Module | Shared Responsibility |
 |---|---|---|---|
 | Tobias | @TobiasVestlyBergh | Pet Profiles | Frontend shell and dashboard |
-| Reem | @reemmirza | Owners | Cloud deployment |
+| Reem | @reemmirza | Owners | Continuous integration |
 | Javi | @JavIregui | Vaccinations & Health Records | Database |
-| Daniela | @danielabachillerbracco | Vet Appointments | Continuous integration |
+| Daniela | @danielabachillerbracco | Vet Appointments | Cloud deployment |
 | Yosua | @yoszgar | Medications & Reminders | Containers and configuration |
 
 ## Modules and Calculated Results
@@ -59,9 +59,9 @@ The financial dashboard will combine information from all five modules to displa
 ## Shared Responsibilities
 
 - **Tobias:** Common frontend layout, navigation and financial dashboard.
-- **Reem:** Azure resources, cloud deployment and deployment costs.
+- **Reem:** GitHub Actions workflow running Ruff and pytest.
 - **Javi:** Shared database, common Base, relationships and sample data.
-- **Daniela:** GitHub Actions workflow running Ruff and pytest.
+- **Daniela:** Azure resources, cloud deployment and deployment costs.
 - **Yosua:** Dockerfile, Docker Compose, environment variables and `.env.example`.
 
 ## Conventions agreement
