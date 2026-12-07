@@ -1,0 +1,23 @@
+nav {
+  padding: 1rem 0;
+  border-bottom: 1px solid #ddd;
+  margin-bottom: 1.5rem;
+}
+
+nav a {
+  color: #2457a7;
+  text-decoration: none;
+  padding: 0.3rem;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+section {
+  margin-bottom: 2rem;
+}
+
+button {
+  cursor: pointer;
+}
