@@ -98,6 +98,7 @@ def test_get_a_pet(client):
     assert response.status_code == 200
     assert response.json() == pet_response.json()
 
+
 def test_update_a_pet(client):
     owner_response = client.post(
         "/api/owners/",
@@ -198,7 +199,6 @@ def test_negative_age_gets_400(client):
     assert client.get("/api/pets/").json() == []
 
 
-
 def test_empty_name_gets_400(client):
     owner_response = client.post(
         "/api/owners/",
@@ -241,7 +241,6 @@ def test_nonexistent_owner_gets_404(client):
     assert client.get("/api/pets/").json() == []
 
 
-
 def test_get_nonexistent_pet_gets_404(client):
     response = client.get("/api/pets/999")
 
@@ -254,7 +253,6 @@ def test_delete_nonexistent_pet_gets_404(client):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Pet not found"
-
 
 
 def test_invalid_age_type_gets_422(client):
@@ -278,7 +276,6 @@ def test_invalid_pet_id_gets_422(client):
     assert response.status_code == 422
 
 
-
 def test_update_nonexistent_pet_gets_404(client):
     response = client.put(
         "/api/pets/999",
@@ -292,7 +289,6 @@ def test_update_nonexistent_pet_gets_404(client):
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Pet not found"
-
 
 
 def test_update_negative_age_gets_400(client):

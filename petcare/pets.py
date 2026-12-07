@@ -71,6 +71,7 @@ def create_pet(data: PetCreate, db: SessionDep):
 def list_pets(db: SessionDep):
     return db.scalars(select(Pet).order_by(Pet.id)).all()
 
+
 @router.get("/{pet_id}", response_model=PetRead)
 def get_pet(pet_id: int, db: SessionDep):
     pet = db.get(Pet, pet_id)
@@ -79,6 +80,7 @@ def get_pet(pet_id: int, db: SessionDep):
         raise HTTPException(404, "Pet not found")
 
     return pet
+
 
 @router.put("/{pet_id}", response_model=PetRead)
 def update_pet(pet_id: int, data: PetCreate, db: SessionDep):
@@ -104,6 +106,7 @@ def update_pet(pet_id: int, data: PetCreate, db: SessionDep):
     db.commit()
     db.refresh(pet)
     return pet
+
 
 @router.delete("/{pet_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_pet(pet_id: int, db: SessionDep):
