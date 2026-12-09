@@ -1,10 +1,20 @@
-"""Module 3: Vaccinations & Health Records (owner: Javi)."""
+"""Module 3: Vaccinations & Health Records (owner: Javi).
+
+Money: whole cents in the database, Decimal in Python, decimal strings in the
+API (for example "35.00"). Currency is EUR.
+
+No double counting: `cost` is only for health expenses paid separately from a
+vet appointment (for example a vaccine bought at a pharmacy, or a lab test
+billed apart). If it was part of the appointment fee, leave `cost` empty,
+because Vet Appointments already counts it.
+"""
 
 import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import Date, ForeignKey, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -29,6 +39,7 @@ class HealthRecord(Base):
     next_due_date: Mapped[datetime.date | None] = mapped_column(Date, nullable=True)
     vet_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cost_cents: Mapped[int | None] = mapped_column(nullable=True)  # EUR cents
 
 
 # --- Request / response schemas ---------------------------------------------
@@ -46,14 +57,62 @@ class HealthRecordCreate(BaseModel):
     next_due_date: datetime.date | None = None
     vet_name: str | None = None
     notes: str | None = None
+    cost: str | None = None  # decimal string in EUR, e.g. "35.00"
 
 
-class HealthRecordRead(HealthRecordCreate):
+class HealthRecordRead(BaseModel):
     """What the API returns: a stored health record, with its id."""
 
-    model_config = ConfigDict(from_attributes=True)
-
     id: int
+    pet_id: int
+    record_type: str
+    title: str
+    record_date: datetime.date
+    next_due_date: datetime.date | None
+    vet_name: str | None
+    notes: str | None
+    cost: str | None
+
+
+def to_read(record: HealthRecord) -> HealthRecordRead:
+    cost = None
+    if record.cost_cents is not None:
+        cost = cents_to_str(record.cost_cents)
+    return HealthRecordRead(
+        id=record.id,
+        pet_id=record.pet_id,
+        record_type=record.record_type,
+        title=record.title,
+        record_date=record.record_date,
+        next_due_date=record.next_due_date,
+        vet_name=record.vet_name,
+        notes=record.notes,
+        cost=cost,
+    )
+
+
+# --- Money ------------------------------------------------------------------
+
+
+def parse_cost_to_cents(value: str) -> int:
+    """Turn a decimal string such as "35.00" into whole cents (never a float)."""
+    try:
+        amount = Decimal(value.strip())
+        valid = amount.is_finite() and amount == amount.quantize(Decimal("0.01"))
+    except InvalidOperation:
+        valid = False
+    if not valid:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "cost must be a decimal with at most 2 decimals, e.g. 35.00",
+        )
+    if amount < 0:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "cost cannot be negative")
+    return int(amount * 100)
+
+
+def cents_to_str(cents: int) -> str:
+    return f"{Decimal(cents) / 100:.2f}"
 
 
 # --- Checks -----------------------------------------------------------------
@@ -76,11 +135,16 @@ def check_health_record(data: HealthRecordCreate, session: Session) -> dict:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST, "next_due_date must be after record_date"
         )
+    cost_cents = None
+    if data.cost is not None:
+        cost_cents = parse_cost_to_cents(data.cost)
 
     if session.get(Pet, data.pet_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pet not found")
 
-    return data.model_dump()
+    values = data.model_dump(exclude={"cost"})
+    values["cost_cents"] = cost_cents
+    return values
 
 
 def find_record(session: Session, record_id: int) -> HealthRecord:
@@ -100,7 +164,7 @@ def create_health_record(data: HealthRecordCreate, session: SessionDep):
     session.add(record)
     session.commit()
     session.refresh(record)
-    return record
+    return to_read(record)
 
 
 @router.get("/", response_model=list[HealthRecordRead])
@@ -114,12 +178,12 @@ def list_health_records(
         query = query.where(HealthRecord.pet_id == pet_id)
     if record_type is not None:
         query = query.where(HealthRecord.record_type == record_type)
-    return session.scalars(query).all()
+    return [to_read(record) for record in session.scalars(query)]
 
 
 @router.get("/{record_id}", response_model=HealthRecordRead)
 def get_health_record(record_id: int, session: SessionDep):
-    return find_record(session, record_id)
+    return to_read(find_record(session, record_id))
 
 
 @router.put("/{record_id}", response_model=HealthRecordRead)
@@ -129,7 +193,7 @@ def update_health_record(record_id: int, data: HealthRecordCreate, session: Sess
         setattr(record, field, value)
     session.commit()
     session.refresh(record)
-    return record
+    return to_read(record)
 
 
 @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)

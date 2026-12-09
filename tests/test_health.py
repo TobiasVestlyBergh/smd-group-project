@@ -194,3 +194,31 @@ def test_delete(client):
     record_id = create_record(client)
     assert client.delete(f"/api/health/{record_id}").status_code == 204
     assert client.get(f"/api/health/{record_id}").status_code == 404
+
+
+def test_cost_is_optional(client):
+    record_id = create_record(client)
+    assert client.get(f"/api/health/{record_id}").json()["cost"] is None
+
+
+def test_cost_is_returned_as_decimal_text(client):
+    record_id = create_record(client, cost="35")
+    assert client.get(f"/api/health/{record_id}").json()["cost"] == "35.00"
+
+    changed = payload(cost="12.5")
+    response = client.put(f"/api/health/{record_id}", json=changed)
+    assert response.json()["cost"] == "12.50"
+
+
+def test_invalid_cost_returns_400(client):
+    pet_id = create_pet(client)
+    for bad in ["-1.00", "12.345", "abc", "", "NaN"]:
+        response = client.post("/api/health/", json=payload(pet_id=pet_id, cost=bad))
+        assert response.status_code == 400, bad
+
+
+def test_cost_must_be_text(client):
+    # Numbers are rejected by Pydantic, so a float never reaches the API.
+    pet_id = create_pet(client)
+    response = client.post("/api/health/", json=payload(pet_id=pet_id, cost=35.5))
+    assert response.status_code == 422
