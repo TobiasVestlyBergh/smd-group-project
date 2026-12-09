@@ -177,3 +177,41 @@ def test_cost_rules(client):
     assert with_cost("NaN").status_code == 400
     assert with_cost(12.5).status_code == 422  # a number, not a decimal string
     assert post(client, pet_id=pet_id, purchase_cost="5.00").status_code == 400
+
+
+def test_cost_report_month_and_year(client):
+    luna = create_pet(client, "Luna")
+    milo = create_pet(client, "Milo")
+    post(client, pet_id=luna, purchase_cost="12.50", purchase_date="2026-12-05")
+    post(client, pet_id=luna, purchase_cost="7.25", purchase_date="2026-12-20")
+    post(client, pet_id=luna, purchase_cost="10.00", purchase_date="2026-11-30")
+    post(client, pet_id=luna)  # no cost: not counted
+    post(client, pet_id=milo, purchase_cost="99.99", purchase_date="2026-12-05")
+
+    base = f"/api/medications/costs?pet_id={luna}&year=2026"
+
+    december = client.get(f"{base}&month=12").json()
+    assert december["total"] == "19.75"
+    assert december["count"] == 2
+    assert december["currency"] == "EUR"
+
+    whole_year = client.get(base).json()
+    assert whole_year["total"] == "29.75"
+    assert whole_year["count"] == 3
+    assert whole_year["month"] is None
+
+    january = client.get(f"{base}&month=1").json()
+    assert january["total"] == "0.00"
+    assert january["count"] == 0
+
+
+def test_cost_report_validation(client):
+    pet_id = create_pet(client)
+    base = f"/api/medications/costs?pet_id={pet_id}&year=2026"
+    assert client.get(f"{base}&month=13").status_code == 400
+    assert (
+        client.get(f"/api/medications/costs?pet_id={pet_id}&year=1800").status_code
+        == 400
+    )
+    assert client.get("/api/medications/costs?pet_id=999&year=2026").status_code == 404
+    assert client.get("/api/medications/costs?year=2026").status_code == 422

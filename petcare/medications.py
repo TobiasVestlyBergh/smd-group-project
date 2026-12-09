@@ -79,6 +79,15 @@ class ReminderRead(BaseModel):
     due_at: datetime
 
 
+class CostReport(BaseModel):
+    pet_id: int
+    year: int
+    month: int | None  # None means the whole year
+    currency: str
+    total: str  # decimal string, e.g. "19.75"
+    count: int  # number of purchases counted
+
+
 # --- Helpers ----------------------------------------------------------------
 
 
@@ -258,6 +267,46 @@ def list_reminders(
                 )
             )
     return sorted(reminders, key=lambda r: r.due_at)
+
+
+@router.get("/costs", response_model=CostReport)
+def medication_costs(
+    session: SessionDep, pet_id: int, year: int, month: int | None = None
+):
+    """Purchase costs of one pet for a month, or for a whole year if no month."""
+    if year < 2000 or year > 2100:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "year must be between 2000 and 2100"
+        )
+    if month is not None and not 1 <= month <= 12:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "month must be between 1 and 12"
+        )
+    if session.get(Pet, pet_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pet not found")
+
+    start = date(year, month or 1, 1)
+    if month is None or month == 12:
+        end = date(year + 1, 1, 1)
+    else:
+        end = date(year, month + 1, 1)
+
+    query = select(Medication).where(
+        Medication.pet_id == pet_id,
+        Medication.purchase_cost_cents.is_not(None),
+        Medication.purchase_date >= start,
+        Medication.purchase_date < end,
+    )
+    medications = session.scalars(query).all()
+    total_cents = sum(med.purchase_cost_cents for med in medications)
+    return CostReport(
+        pet_id=pet_id,
+        year=year,
+        month=month,
+        currency="EUR",
+        total=cents_to_str(total_cents),
+        count=len(medications),
+    )
 
 
 @router.get("/{medication_id}", response_model=MedicationRead)
