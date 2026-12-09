@@ -5,10 +5,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Date, Integer, String, Text, select
+from sqlalchemy import Date, ForeignKey, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from petcare.db import Base, get_session
+from petcare.pets import Pet
 
 router = APIRouter(prefix="/api/health", tags=["health"])
 
@@ -21,9 +22,7 @@ class HealthRecord(Base):
     __tablename__ = "health_records"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # TODO: once Tobias's pets table is merged, make this a real foreign key:
-    #   pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id"), index=True)
-    pet_id: Mapped[int] = mapped_column(Integer, index=True)
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id"), index=True)
     record_type: Mapped[str] = mapped_column(String(50))  # e.g. "vaccination"
     title: Mapped[str] = mapped_column(String(100))  # e.g. "Rabies vaccine"
     record_date: Mapped[datetime.date] = mapped_column(Date)
@@ -57,23 +56,39 @@ class HealthRecordRead(HealthRecordCreate):
     id: int
 
 
+# --- Checks -----------------------------------------------------------------
+
+
+def check_health_record(data: HealthRecordCreate, session: Session) -> dict:
+    """Check the business rules (400), then the pet (404).
+
+    Returns the column values to store. Wrong shape is already answered with
+    422 by Pydantic before this runs.
+    """
+    if data.record_type not in RECORD_TYPES:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            f"record_type must be one of: {', '.join(RECORD_TYPES)}",
+        )
+    if not data.title.strip():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Title cannot be empty")
+    if data.next_due_date is not None and data.next_due_date <= data.record_date:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "next_due_date must be after record_date"
+        )
+
+    if session.get(Pet, data.pet_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pet not found")
+
+    return data.model_dump()
+
+
 # --- Routes -----------------------------------------------------------------
 
 
 @router.post("/", response_model=HealthRecordRead, status_code=status.HTTP_201_CREATED)
 def create_health_record(data: HealthRecordCreate, session: SessionDep):
-    if data.record_type not in RECORD_TYPES:
-        raise HTTPException(
-            400, f"record_type must be one of: {', '.join(RECORD_TYPES)}"
-        )
-
-    if data.title == "":
-        raise HTTPException(400, "Title cannot be empty")
-
-    if data.next_due_date is not None and data.next_due_date <= data.record_date:
-        raise HTTPException(400, "next_due_date must be after record_date")
-
-    record = HealthRecord(**data.model_dump())
+    record = HealthRecord(**check_health_record(data, session))
     session.add(record)
     session.commit()
     session.refresh(record)
