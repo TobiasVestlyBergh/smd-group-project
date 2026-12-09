@@ -6,6 +6,7 @@ To use the database in a route, add: db: Session = Depends(get_session)
 """
 
 import os
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
