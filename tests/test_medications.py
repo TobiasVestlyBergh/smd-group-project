@@ -36,6 +36,26 @@ def utc(*args):
     return datetime(*args, tzinfo=UTC).replace(tzinfo=None)
 
 
+def create_pet(client, name="Luna"):
+    """Create an owner and a pet through the API; return the pet id."""
+    owner = client.post(
+        "/api/owners/",
+        json={"name": "Sofia", "email": f"{name.lower()}@example.com"},
+    )
+    assert owner.status_code == 201
+    pet = client.post(
+        "/api/pets/",
+        json={
+            "name": name,
+            "age": 3,
+            "breed": "Labrador",
+            "owner_id": owner.json()["id"],
+        },
+    )
+    assert pet.status_code == 201
+    return pet.json()["id"]
+
+
 def payload(**overrides):
     data = {
         "pet_id": 1,
@@ -53,28 +73,35 @@ def post(client, **overrides):
 
 
 def test_create_and_list(client):
-    response = post(client)
+    pet_id = create_pet(client)
+    response = post(client, pet_id=pet_id)
     assert response.status_code == 201
     assert response.json()["name"] == "Amoxicillin"
-
-    listed = client.get("/api/medications/").json()
-    assert len(listed) == 1
+    assert len(client.get("/api/medications/").json()) == 1
 
 
 def test_list_filters_by_pet(client):
-    post(client, pet_id=1)
-    post(client, pet_id=2)
-    assert len(client.get("/api/medications/?pet_id=2").json()) == 1
+    luna = create_pet(client, "Luna")
+    milo = create_pet(client, "Milo")
+    post(client, pet_id=luna)
+    post(client, pet_id=milo)
+    assert len(client.get(f"/api/medications/?pet_id={milo}").json()) == 1
+
+
+def test_unknown_pet_returns_404(client):
+    assert post(client, pet_id=999).status_code == 404
 
 
 def test_business_rules_return_400(client):
-    assert post(client, frequency_hours=0).status_code == 400
-    assert post(client, end_at="2025-12-31T08:00:00").status_code == 400
-    assert post(client, name="  ").status_code == 400
+    pet_id = create_pet(client)
+    assert post(client, pet_id=pet_id, frequency_hours=0).status_code == 400
+    assert post(client, pet_id=pet_id, end_at="2025-12-31T08:00:00").status_code == 400
+    assert post(client, pet_id=pet_id, name="  ").status_code == 400
 
 
 def test_wrong_shape_returns_422(client):
     assert post(client, frequency_hours="often").status_code == 422
+    assert post(client, purchase_date="not-a-date").status_code == 422
     missing = payload()
     del missing["name"]
     assert client.post("/api/medications/", json=missing).status_code == 422
@@ -96,3 +123,57 @@ def test_next_dose_calculation():
 
     med.end_at = utc(2026, 1, 1, 10)
     assert next_dose_after(med, utc(2026, 1, 1, 9)) is None
+
+
+def test_get_update_delete(client):
+    pet_id = create_pet(client)
+    med_id = post(client, pet_id=pet_id).json()["id"]
+
+    assert client.get(f"/api/medications/{med_id}").json()["name"] == "Amoxicillin"
+
+    updated = client.put(
+        f"/api/medications/{med_id}", json=payload(pet_id=pet_id, name="Meloxicam")
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Meloxicam"
+
+    invalid = client.put(
+        f"/api/medications/{med_id}", json=payload(pet_id=pet_id, frequency_hours=0)
+    )
+    assert invalid.status_code == 400
+
+    assert client.delete(f"/api/medications/{med_id}").status_code == 204
+    assert client.get(f"/api/medications/{med_id}").status_code == 404
+
+
+def test_missing_medication_returns_404(client):
+    assert client.get("/api/medications/999").status_code == 404
+    assert client.put("/api/medications/999", json=payload()).status_code == 404
+    assert client.delete("/api/medications/999").status_code == 404
+
+
+def test_purchase_cost_is_returned_as_decimal_string(client):
+    pet_id = create_pet(client)
+    created = post(
+        client, pet_id=pet_id, purchase_cost="12.5", purchase_date="2026-12-05"
+    )
+    assert created.status_code == 201
+    assert created.json()["purchase_cost"] == "12.50"
+    assert created.json()["purchase_date"] == "2026-12-05"
+    assert post(client, pet_id=pet_id).json()["purchase_cost"] is None
+
+
+def test_cost_rules(client):
+    pet_id = create_pet(client)
+
+    def with_cost(cost):
+        return post(
+            client, pet_id=pet_id, purchase_cost=cost, purchase_date="2026-12-05"
+        )
+
+    assert with_cost("-1.00").status_code == 400
+    assert with_cost("10.505").status_code == 400
+    assert with_cost("abc").status_code == 400
+    assert with_cost("NaN").status_code == 400
+    assert with_cost(12.5).status_code == 422  # a number, not a decimal string
+    assert post(client, pet_id=pet_id, purchase_cost="5.00").status_code == 400

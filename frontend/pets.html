@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetCare · Pet Profiles</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="shell.css">
+    <script src="config.js" defer></script>
+    <script src="api.js" defer></script>
+    <script src="pets.js" defer></script>
+  </head>
+  <body>
+    <h1>Pet Profiles</h1>
+    <nav>
+      <a href="index.html">Dashboard</a> |
+      <a href="pets.html">Pet Profiles</a> |
+      <a href="owners.html">Owners</a> |
+      <a href="health.html">Health Records</a> |
+      <a href="appointments.html">Vet Appointments</a> |
+      <a href="medications.html">Medications</a>
+    </nav>
+    <p id="message"></p>
+
+    <section>
+      <h2>Pets</h2>
+      <table id="pets">
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Name</th>
+            <th>Age</th>
+            <th>Breed</th>
+            <th>Owner</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>New pet</h2>
+      <form id="new-pet">
+        <label>Name <input name="name" required></label>
+        <label>Age <input name="age" type="number" min="0" required></label>
+        <label>Breed <input name="breed" required></label>
+        <label>Owner id <input name="owner_id" type="number" min="1" required></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Update pet</h2>
+      <form id="update-pet">
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Name <input name="name" required></label>
+        <label>Age <input name="age" type="number" min="0" required></label>
+        <label>Breed <input name="breed" required></label>
+        <label>Owner id <input name="owner_id" type="number" min="1" required></label>
+        <button type="submit">Update</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Veterinary costs</h2>
+      <form id="vet-costs">
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Year <input name="year" type="number" min="1" required></label>
+        <label>Month <input name="month" type="number" min="1" max="12" required></label>
+        <button type="submit">Calculate</button>
+      </form>
+      <p>Monthly cost: €<span id="monthly-cost">0.00</span></p>
+      <p>Yearly cost: €<span id="yearly-cost">0.00</span></p>
+    </section>
+  </body>
+</html>

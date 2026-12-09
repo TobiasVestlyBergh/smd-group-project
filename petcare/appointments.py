@@ -65,6 +65,12 @@ def from_cents(cents: int | None) -> Decimal | None:
     return (Decimal(cents) / 100).quantize(CENT)
 
 
+def upcoming(appointments: list[Appointment], now: datetime) -> list[Appointment]:
+    return [
+        appointment for appointment in appointments if appointment.scheduled_at >= now
+    ]
+
+
 def to_out(appointment: Appointment) -> AppointmentOut:
     return AppointmentOut(
         id=appointment.id,
@@ -131,3 +137,53 @@ def list_appointments(
 def list_costs_by_pet(session: SessionDep) -> list[PetCosts]:
     appointments = session.scalars(select(Appointment)).all()
     return costs_by_pet(appointments)
+
+
+@router.get("/upcoming")
+def list_upcoming(
+    session: SessionDep, pet_id: int | None = None
+) -> list[AppointmentOut]:
+    query = select(Appointment).order_by(Appointment.scheduled_at)
+    if pet_id is not None:
+        query = query.where(Appointment.pet_id == pet_id)
+    appointments = session.scalars(query).all()
+    later = upcoming(appointments, datetime.now())
+    return [to_out(appointment) for appointment in later]
+
+
+def find_appointment(session: Session, appointment_id: int) -> Appointment:
+    appointment = session.get(Appointment, appointment_id)
+    if appointment is None:
+        raise HTTPException(404, "Appointment not found")
+    return appointment
+
+
+@router.get("/{appointment_id}")
+def get_appointment(appointment_id: int, session: SessionDep) -> AppointmentOut:
+    return to_out(find_appointment(session, appointment_id))
+
+
+@router.put("/{appointment_id}")
+def update_appointment(
+    appointment_id: int, new: NewAppointment, session: SessionDep
+) -> AppointmentOut:
+    appointment = find_appointment(session, appointment_id)
+    try:
+        cost_cents = to_cents(new.cost)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    appointment.pet_id = new.pet_id
+    appointment.scheduled_at = new.scheduled_at
+    appointment.vet_name = new.vet_name
+    appointment.reason = new.reason
+    appointment.cost_cents = cost_cents
+    session.commit()
+    session.refresh(appointment)
+    return to_out(appointment)
+
+
+@router.delete("/{appointment_id}", status_code=204)
+def delete_appointment(appointment_id: int, session: SessionDep) -> None:
+    appointment = find_appointment(session, appointment_id)
+    session.delete(appointment)
+    session.commit()
