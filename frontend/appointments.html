@@ -39,6 +39,7 @@
             <th>Vet</th>
             <th>Reason</th>
             <th class="amount">Cost</th>
+            <th>Actions</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -54,6 +55,19 @@
         <label>Reason <input name="reason" required></label>
         <label>Cost (optional) <input name="cost" placeholder="45.00"></label>
         <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Update appointment</h2>
+      <form id="update-appointment">
+        <label>Appointment id <input name="appointment_id" type="number" min="1" required></label>
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Date and time <input name="scheduled_at" type="datetime-local" required></label>
+        <label>Vet <input name="vet_name" required></label>
+        <label>Reason <input name="reason" required></label>
+        <label>Cost (optional) <input name="cost" placeholder="45.00"></label>
+        <button type="submit">Update</button>
       </form>
     </section>
   </body>
