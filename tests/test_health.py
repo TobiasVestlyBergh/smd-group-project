@@ -28,6 +28,26 @@ def client():
     app.dependency_overrides.clear()
 
 
+def create_pet(client, name="Luna"):
+    """Create an owner and a pet through the API; return the pet id."""
+    owner = client.post(
+        "/api/owners/",
+        json={"name": "Sofia", "email": f"{name.lower()}@example.com"},
+    )
+    assert owner.status_code == 201
+    pet = client.post(
+        "/api/pets/",
+        json={
+            "name": name,
+            "age": 3,
+            "breed": "Labrador",
+            "owner_id": owner.json()["id"],
+        },
+    )
+    assert pet.status_code == 201
+    return pet.json()["id"]
+
+
 def payload(**overrides):
     data = {
         "pet_id": 1,
@@ -40,6 +60,7 @@ def payload(**overrides):
 
 
 def test_create_and_list(client):
+    create_pet(client)
     response = client.post("/api/health/", json=payload())
     assert response.status_code == 201
     assert response.json()["title"] == "Rabies vaccine"
@@ -51,12 +72,17 @@ def test_create_and_list(client):
 
 
 def test_list_filters_by_pet(client):
-    client.post("/api/health/", json=payload(pet_id=1))
-    client.post("/api/health/", json=payload(pet_id=2))
-    assert len(client.get("/api/health/?pet_id=2").json()) == 1
+    luna = create_pet(client, "Luna")
+    milo = create_pet(client, "Milo")
+    client.post("/api/health/", json=payload(pet_id=luna))
+    client.post("/api/health/", json=payload(pet_id=milo))
+    listed = client.get(f"/api/health/?pet_id={milo}").json()
+    assert len(listed) == 1
+    assert listed[0]["pet_id"] == milo
 
 
 def test_list_filters_by_record_type(client):
+    create_pet(client)
     client.post("/api/health/", json=payload(record_type="vaccination"))
     client.post("/api/health/", json=payload(record_type="checkup"))
     listed = client.get("/api/health/?record_type=checkup").json()
@@ -65,6 +91,7 @@ def test_list_filters_by_record_type(client):
 
 
 def test_list_is_ordered_by_date(client):
+    create_pet(client)
     client.post("/api/health/", json=payload(record_date="2026-12-01"))
     client.post("/api/health/", json=payload(record_date="2026-06-01"))
     dates = [r["record_date"] for r in client.get("/api/health/").json()]
@@ -81,12 +108,14 @@ def test_wrong_shape_returns_422(client):
 
 
 def test_broken_business_rules_return_400(client):
+    create_pet(client)
     assert client.post("/api/health/", json=payload(title="")).status_code == 400
     bad_type = payload(record_type="haircut")
     assert client.post("/api/health/", json=bad_type).status_code == 400
 
 
 def test_next_due_date_must_be_after_record_date(client):
+    create_pet(client)
     bad_dates = payload(record_date="2026-12-01", next_due_date="2026-11-01")
     assert client.post("/api/health/", json=bad_dates).status_code == 400
 
@@ -95,3 +124,73 @@ def test_next_due_date_must_be_after_record_date(client):
 
     good_dates = payload(record_date="2026-12-01", next_due_date="2027-12-01")
     assert client.post("/api/health/", json=good_dates).status_code == 201
+
+
+def test_unknown_pet_returns_404(client):
+    response = client.post("/api/health/", json=payload(pet_id=999))
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Pet not found"
+
+
+def test_business_rules_are_checked_before_the_pet(client):
+    # No pet exists, but the broken rule is reported first (400, not 404).
+    response = client.post("/api/health/", json=payload(pet_id=999, title=""))
+    assert response.status_code == 400
+
+
+def create_record(client, **overrides):
+    """Create a pet and a health record for it; return the record id."""
+    pet_id = create_pet(client)
+    response = client.post("/api/health/", json=payload(pet_id=pet_id, **overrides))
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_get_one(client):
+    record_id = create_record(client)
+    response = client.get(f"/api/health/{record_id}")
+    assert response.status_code == 200
+    assert response.json()["id"] == record_id
+    assert response.json()["title"] == "Rabies vaccine"
+
+
+def test_get_missing_record_returns_404(client):
+    response = client.get("/api/health/999")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Health record not found"
+
+
+def test_update(client):
+    record_id = create_record(client)
+    changed = payload(title="Rabies booster", next_due_date="2027-12-01")
+    response = client.put(f"/api/health/{record_id}", json=changed)
+    assert response.status_code == 200
+    assert response.json()["title"] == "Rabies booster"
+    assert response.json()["next_due_date"] == "2027-12-01"
+
+    # The change is saved, not only returned.
+    stored = client.get(f"/api/health/{record_id}").json()
+    assert stored["title"] == "Rabies booster"
+
+
+def test_update_missing_record_returns_404(client):
+    create_pet(client)
+    response = client.put("/api/health/999", json=payload())
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Health record not found"
+
+
+def test_update_breaking_a_rule_returns_400(client):
+    record_id = create_record(client)
+    response = client.put(f"/api/health/{record_id}", json=payload(title=""))
+    assert response.status_code == 400
+
+    # The record is left unchanged.
+    stored = client.get(f"/api/health/{record_id}").json()
+    assert stored["title"] == "Rabies vaccine"
+
+
+def test_delete(client):
+    record_id = create_record(client)
+    assert client.delete(f"/api/health/{record_id}").status_code == 204
+    assert client.get(f"/api/health/{record_id}").status_code == 404
