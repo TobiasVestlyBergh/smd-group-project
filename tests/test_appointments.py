@@ -6,7 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from petcare.appointments import from_cents, to_cents
+from petcare.appointments import Appointment, costs_by_pet, from_cents, to_cents
 from petcare.db import Base, get_session
 from petcare.main import app
 
@@ -144,3 +144,36 @@ def test_a_date_in_the_wrong_format_gets_422(client):
         "/api/appointments/", json=appointment(scheduled_at="31/12/2026")
     )
     assert response.status_code == 422
+
+
+# --- Costs by pet -----------------------------------------------------------
+
+
+def test_costs_by_pet_adds_the_costs_of_each_pet():
+    appointments = [
+        Appointment(pet_id=1, cost_cents=4500),
+        Appointment(pet_id=2, cost_cents=1999),
+        Appointment(pet_id=1, cost_cents=3000),
+        Appointment(pet_id=1, cost_cents=None),
+    ]
+    result = costs_by_pet(appointments)
+    assert [(c.pet_id, c.appointments, str(c.total)) for c in result] == [
+        (1, 3, "75.00"),
+        (2, 1, "19.99"),
+    ]
+
+
+def test_costs_by_pet_of_no_appointments_is_empty():
+    assert costs_by_pet([]) == []
+
+
+def test_costs_endpoint(client):
+    client.post("/api/appointments/", json=appointment(pet_id=1, cost="45.00"))
+    client.post("/api/appointments/", json=appointment(pet_id=1, cost="30.00"))
+    client.post("/api/appointments/", json=appointment(pet_id=2, cost="19.99"))
+    response = client.get("/api/appointments/costs")
+    assert response.status_code == 200
+    assert response.json() == [
+        {"pet_id": 1, "appointments": 2, "total": "75.00"},
+        {"pet_id": 2, "appointments": 1, "total": "19.99"},
+    ]
