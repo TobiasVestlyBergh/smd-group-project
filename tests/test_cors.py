@@ -56,3 +56,16 @@ def test_cors_preflight_of_a_post(client):
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == FRONTEND
     assert "POST" in response.headers["access-control-allow-methods"]
+
+
+def test_cors_preflight_of_a_put(client):
+    response = client.options(
+        "/api/pets/1",
+        headers={
+            "Origin": FRONTEND,
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]
