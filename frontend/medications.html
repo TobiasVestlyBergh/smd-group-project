@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetCare · Medications</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="shell.css">
+    <script src="config.js" defer></script>
+    <script src="api.js" defer></script>
+    <script src="medications.js" defer></script>
+  </head>
+  <body>
+    <h1>Medications</h1>
+    <nav>
+      <a href="index.html">Dashboard</a> |
+      <a href="pets.html">Pet Profiles</a> |
+      <a href="owners.html">Owners</a> |
+      <a href="health.html">Health Records</a> |
+      <a href="appointments.html">Vet Appointments</a> |
+      <a href="medications.html">Medications</a>
+    </nav>
+    <p id="message"></p>
+
+    <section>
+      <h2>Medications</h2>
+      <form id="filter">
+        <label>Pet id <input name="pet_id" type="number" min="1"></label>
+        <button type="submit">Filter</button>
+        <button type="button" id="show-all">Show all</button>
+      </form>
+      <table id="medications">
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Pet</th>
+            <th>Medication</th>
+            <th>Dosage</th>
+            <th>Every (hours)</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Purchased</th>
+            <th class="amount">Cost</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Upcoming doses</h2>
+      <form id="reminders-filter">
+        <label>Pet id (optional) <input name="pet_id" type="number" min="1"></label>
+        <label>Within hours <input name="within_hours" type="number" min="1" max="336" value="24" required></label>
+        <button type="submit">Show reminders</button>
+      </form>
+      <table id="reminders">
+        <thead>
+          <tr>
+            <th>Pet</th>
+            <th>Medication</th>
+            <th>Dosage</th>
+            <th>Next dose (UTC)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>New medication</h2>
+      <form id="new-medication">
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Medication <input name="name" required></label>
+        <label>Dosage <input name="dosage" placeholder="1 tablet" required></label>
+        <label>Every (hours) <input name="frequency_hours" type="number" min="1" required></label>
+        <label>First dose <input name="start_at" type="datetime-local" required></label>
+        <label>Last dose (optional) <input name="end_at" type="datetime-local"></label>
+        <label>Notes (optional) <input name="notes"></label>
+        <label>Purchase cost in EUR (optional) <input name="purchase_cost" placeholder="12.50"></label>
+        <label>Purchase date (needed with a cost) <input name="purchase_date" type="date"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Update medication</h2>
+      <form id="update-medication">
+        <label>Medication id <input name="medication_id" type="number" min="1" required></label>
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Medication <input name="name" required></label>
+        <label>Dosage <input name="dosage" placeholder="1 tablet" required></label>
+        <label>Every (hours) <input name="frequency_hours" type="number" min="1" required></label>
+        <label>First dose <input name="start_at" type="datetime-local" required></label>
+        <label>Last dose (optional) <input name="end_at" type="datetime-local"></label>
+        <label>Notes (optional) <input name="notes"></label>
+        <label>Purchase cost in EUR (optional) <input name="purchase_cost" placeholder="12.50"></label>
+        <label>Purchase date (needed with a cost) <input name="purchase_date" type="date"></label>
+        <button type="submit">Update</button>
+      </form>
+    </section>
+  </body>
+</html>
