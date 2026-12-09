@@ -83,6 +83,14 @@ def check_health_record(data: HealthRecordCreate, session: Session) -> dict:
     return data.model_dump()
 
 
+def find_record(session: Session, record_id: int) -> HealthRecord:
+    """Return the health record with this id, or answer 404."""
+    record = session.get(HealthRecord, record_id)
+    if record is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Health record not found")
+    return record
+
+
 # --- Routes -----------------------------------------------------------------
 
 
@@ -107,3 +115,24 @@ def list_health_records(
     if record_type is not None:
         query = query.where(HealthRecord.record_type == record_type)
     return session.scalars(query).all()
+
+
+@router.get("/{record_id}", response_model=HealthRecordRead)
+def get_health_record(record_id: int, session: SessionDep):
+    return find_record(session, record_id)
+
+
+@router.put("/{record_id}", response_model=HealthRecordRead)
+def update_health_record(record_id: int, data: HealthRecordCreate, session: SessionDep):
+    record = find_record(session, record_id)
+    for field, value in check_health_record(data, session).items():
+        setattr(record, field, value)
+    session.commit()
+    session.refresh(record)
+    return record
+
+
+@router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_health_record(record_id: int, session: SessionDep):
+    session.delete(find_record(session, record_id))
+    session.commit()
