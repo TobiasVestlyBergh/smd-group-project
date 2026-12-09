@@ -139,6 +139,18 @@ Open http://127.0.0.1:8000/docs to see and test the endpoints.
 
 Data is stored in the `petcare-data` Docker volume, so it survives restarts.
 
+## Sample data
+
+Adds 2 owners, 3 pets, and appointments, health records and medications with costs in November and December 2026. If the database already has owners, it adds nothing, so it is safe to run twice.
+
+    # local
+    uv run python -m petcare.seed
+
+    # with Docker (while docker compose is running)
+    docker compose exec api python -m petcare.seed
+
+To start from an empty database, delete `petcare.db` (local) or run `docker compose down -v` (Docker).
+
 ## Remaining Milestones
 
 **Milestone 3:** Updated financial theme, calculated results and shared responsibilities documented in the README. All modules integrated into one API and database, with `docker compose up` starting the application.
