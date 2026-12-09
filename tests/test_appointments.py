@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 import pytest
@@ -6,7 +7,13 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from petcare.appointments import Appointment, costs_by_pet, from_cents, to_cents
+from petcare.appointments import (
+    Appointment,
+    costs_by_pet,
+    from_cents,
+    to_cents,
+    upcoming,
+)
 from petcare.db import Base, get_session
 from petcare.main import app
 
@@ -177,3 +184,44 @@ def test_costs_endpoint(client):
         {"pet_id": 1, "appointments": 2, "total": "75.00"},
         {"pet_id": 2, "appointments": 1, "total": "19.99"},
     ]
+
+
+# --- Upcoming appointments --------------------------------------------------
+
+
+def test_upcoming_keeps_only_appointments_from_now_on():
+    now = datetime(2026, 12, 6, 12, 0)
+    appointments = [
+        Appointment(id=1, scheduled_at=datetime(2026, 12, 6, 11, 59)),
+        Appointment(id=2, scheduled_at=datetime(2026, 12, 6, 12, 0)),
+        Appointment(id=3, scheduled_at=datetime(2026, 12, 10, 9, 0)),
+    ]
+    result = upcoming(appointments, now)
+    assert [appointment.id for appointment in result] == [2, 3]
+
+
+def test_upcoming_of_only_past_appointments_is_empty():
+    now = datetime(2026, 12, 6, 12, 0)
+    appointments = [Appointment(id=1, scheduled_at=datetime(2026, 1, 1, 9, 0))]
+    assert upcoming(appointments, now) == []
+
+
+def test_upcoming_endpoint(client):
+    client.post(
+        "/api/appointments/", json=appointment(scheduled_at="2099-06-01T09:00:00")
+    )
+    client.post(
+        "/api/appointments/", json=appointment(scheduled_at="2000-01-01T09:00:00")
+    )
+    client.post(
+        "/api/appointments/",
+        json=appointment(pet_id=2, scheduled_at="2099-01-01T09:00:00"),
+    )
+
+    response = client.get("/api/appointments/upcoming")
+    assert response.status_code == 200
+    dates = [a["scheduled_at"] for a in response.json()]
+    assert dates == ["2099-01-01T09:00:00", "2099-06-01T09:00:00"]
+
+    only_pet_2 = client.get("/api/appointments/upcoming?pet_id=2").json()
+    assert [a["pet_id"] for a in only_pet_2] == [2]
