@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetCare · Dashboard</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="shell.css">
+    <script src="config.js" defer></script>
+    <script src="api.js" defer></script>
+    <script src="dashboard.js" defer></script>
+  </head>
+  <body>
+    <h1>PetCare</h1>
+
+    <nav>
+      <a href="index.html">Dashboard</a> |
+      <a href="pets.html">Pet Profiles</a> |
+      <a href="owners.html">Owners</a> |
+      <a href="health.html">Health Records</a> |
+      <a href="appointments.html">Vet Appointments</a> |
+      <a href="medications.html">Medications</a>
+    </nav>
+
+    <p id="message"></p>
+
+    <section>
+      <h2>Financial dashboard</h2>
+      <p>Track veterinary costs for your pets.</p>
+
+      <form id="cost-filter">
+        <label>Year <input name="year" type="number" min="1" required></label>
+        <label>Month <input name="month" type="number" min="1" max="12" required></label>
+        <button type="submit">Calculate</button>
+      </form>
+
+      <table id="dashboard">
+        <thead>
+          <tr>
+            <th>Pet</th>
+            <th>Monthly vet costs</th>
+            <th>Yearly vet costs</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </body>
+</html>

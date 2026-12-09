@@ -1,0 +1,32 @@
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 900px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid #ddd;
+  padding: 0.4rem;
+  text-align: left;
+}
+
+.amount {
+  text-align: right;
+}
+
+form {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 400px;
+}
+
+#message.error {
+  color: #b00020;
+}
