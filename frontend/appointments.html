@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetCare · Vet appointments</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <script src="config.js" defer></script>
+    <script src="api.js" defer></script>
+    <script src="appointments.js" defer></script>
+  </head>
+  <body>
+    <h1>Vet appointments</h1>
+    <p id="message"></p>
+
+    <section>
+      <h2>Appointments</h2>
+      <form id="filter">
+        <label>Pet id <input name="pet_id" type="number" min="1"></label>
+        <button type="submit">Filter</button>
+        <button type="button" id="show-all">Show all</button>
+      </form>
+      <table id="appointments">
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Pet</th>
+            <th>Date and time</th>
+            <th>Vet</th>
+            <th>Reason</th>
+            <th class="amount">Cost</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>New appointment</h2>
+      <form id="new-appointment">
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Date and time <input name="scheduled_at" type="datetime-local" required></label>
+        <label>Vet <input name="vet_name" required></label>
+        <label>Reason <input name="reason" required></label>
+        <label>Cost (optional) <input name="cost" placeholder="45.00"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+  </body>
+</html>
