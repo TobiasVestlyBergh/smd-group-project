@@ -136,3 +136,61 @@ def test_business_rules_are_checked_before_the_pet(client):
     # No pet exists, but the broken rule is reported first (400, not 404).
     response = client.post("/api/health/", json=payload(pet_id=999, title=""))
     assert response.status_code == 400
+
+
+def create_record(client, **overrides):
+    """Create a pet and a health record for it; return the record id."""
+    pet_id = create_pet(client)
+    response = client.post("/api/health/", json=payload(pet_id=pet_id, **overrides))
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def test_get_one(client):
+    record_id = create_record(client)
+    response = client.get(f"/api/health/{record_id}")
+    assert response.status_code == 200
+    assert response.json()["id"] == record_id
+    assert response.json()["title"] == "Rabies vaccine"
+
+
+def test_get_missing_record_returns_404(client):
+    response = client.get("/api/health/999")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Health record not found"
+
+
+def test_update(client):
+    record_id = create_record(client)
+    changed = payload(title="Rabies booster", next_due_date="2027-12-01")
+    response = client.put(f"/api/health/{record_id}", json=changed)
+    assert response.status_code == 200
+    assert response.json()["title"] == "Rabies booster"
+    assert response.json()["next_due_date"] == "2027-12-01"
+
+    # The change is saved, not only returned.
+    stored = client.get(f"/api/health/{record_id}").json()
+    assert stored["title"] == "Rabies booster"
+
+
+def test_update_missing_record_returns_404(client):
+    create_pet(client)
+    response = client.put("/api/health/999", json=payload())
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Health record not found"
+
+
+def test_update_breaking_a_rule_returns_400(client):
+    record_id = create_record(client)
+    response = client.put(f"/api/health/{record_id}", json=payload(title=""))
+    assert response.status_code == 400
+
+    # The record is left unchanged.
+    stored = client.get(f"/api/health/{record_id}").json()
+    assert stored["title"] == "Rabies vaccine"
+
+
+def test_delete(client):
+    record_id = create_record(client)
+    assert client.delete(f"/api/health/{record_id}").status_code == 204
+    assert client.get(f"/api/health/{record_id}").status_code == 404
