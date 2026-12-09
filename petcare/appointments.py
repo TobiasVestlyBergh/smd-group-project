@@ -76,6 +76,27 @@ def to_out(appointment: Appointment) -> AppointmentOut:
     )
 
 
+class PetCosts(BaseModel):
+    pet_id: int
+    appointments: int
+    total: Decimal
+
+
+def costs_by_pet(appointments: list[Appointment]) -> list[PetCosts]:
+    counts: dict[int, int] = {}
+    totals: dict[int, int] = {}
+    for appointment in appointments:
+        pet_id = appointment.pet_id
+        counts[pet_id] = counts.get(pet_id, 0) + 1
+        totals[pet_id] = totals.get(pet_id, 0) + (appointment.cost_cents or 0)
+    return [
+        PetCosts(
+            pet_id=pet_id, appointments=counts[pet_id], total=from_cents(totals[pet_id])
+        )
+        for pet_id in sorted(counts)
+    ]
+
+
 @router.post("/", status_code=201)
 def create_appointment(new: NewAppointment, session: SessionDep) -> AppointmentOut:
     try:
@@ -104,3 +125,9 @@ def list_appointments(
         query = query.where(Appointment.pet_id == pet_id)
     appointments = session.scalars(query).all()
     return [to_out(appointment) for appointment in appointments]
+
+
+@router.get("/costs")
+def list_costs_by_pet(session: SessionDep) -> list[PetCosts]:
+    appointments = session.scalars(select(Appointment)).all()
+    return costs_by_pet(appointments)
