@@ -42,7 +42,7 @@ Keeps track of vaccinations, medical history and separately charged health expen
 
 Manages upcoming and previous vet appointments, including appointment fees.
 
-**Calculated result:** Total monthly and yearly appointment expenses per pet.
+**Calculated result:** Number of appointments and total fees per pet (`GET /api/appointments/costs`), and the upcoming appointments from now on (`GET /api/appointments/upcoming`). Monthly and yearly fees per pet are calculated by Pet Profiles (`/api/pets/{id}/vet-costs`) from these appointments, so they are not duplicated here.
 
 ### 5. Medications & Reminders
 
