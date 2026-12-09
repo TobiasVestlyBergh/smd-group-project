@@ -130,6 +130,15 @@ Open http://127.0.0.1:8000/docs to see and test the endpoints.
     uv run ruff format --check
     uv run pytest
 
+## Run the whole product with Docker
+
+1. Copy the example settings: `cp .env.example .env`
+2. Start everything: `docker compose up --build`
+3. Open the app at http://localhost:8080 and the API docs at http://localhost:8000/docs
+4. Stop with `docker compose down`. Add `-v` to also delete the database volume.
+
+Data is stored in the `petcare-data` Docker volume, so it survives restarts.
+
 ## Remaining Milestones
 
 **Milestone 3:** Updated financial theme, calculated results and shared responsibilities documented in the README. All modules integrated into one API and database, with `docker compose up` starting the application.
