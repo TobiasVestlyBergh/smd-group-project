@@ -124,15 +124,12 @@ The financial dashboard will combine information from all five modules to displa
 
 Open http://127.0.0.1:8000/docs to see and test the endpoints.
 
-## How to run the checks
+### How to run the checks
 
     uv run ruff check
     uv run ruff format --check
     uv run pytest
 
-## Remaining Milestones
-
-**Milestone 3:** 
 ## Run the whole product with Docker
 
 1. Copy the example settings: `cp .env.example .env`
@@ -141,5 +138,9 @@ Open http://127.0.0.1:8000/docs to see and test the endpoints.
 4. Stop with `docker compose down`. Add `-v` to also delete the database volume.
 
 Data is stored in the `petcare-data` Docker volume, so it survives restarts.
+
+## Remaining Milestones
+
+**Milestone 3:** Updated financial theme, calculated results and shared responsibilities documented in the README. All modules integrated into one API and database, with `docker compose up` starting the application.
 
 **Milestone 4:** Completed financial functionality, CRUD, tests, frontend pages and financial dashboard. Application deployed on Azure with an image built through GitHub Actions and a five-minute recorded backup demonstration.

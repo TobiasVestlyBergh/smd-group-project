@@ -3,5 +3,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.db
-grep -n "^.env" .gitignore
-echo ".env" >> .gitignore
+.env
