@@ -1,5 +1,6 @@
 """Module 2: Owners (owner: Reem)."""
 
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -7,7 +8,9 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import String, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from petcare.appointments import Appointment, from_cents
 from petcare.db import Base, get_session
+from petcare.owner_reports import count_pets_and_costs
 
 router = APIRouter(prefix="/api/owners", tags=["owners"])
 
@@ -51,6 +54,15 @@ class OwnerRead(OwnerCreate):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+
+
+class OwnerSummary(BaseModel):
+    """What an owner's pets cost: the calculated result of the Owners module."""
+
+    owner_id: int
+    year: int | None
+    pet_count: int
+    total_spent: Decimal
 
 
 # --- Routes -----------------------------------------------------------------
@@ -115,3 +127,22 @@ def delete_owner(owner_id: int, db: SessionDep):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Owner still has pets")
     db.delete(owner)
     db.commit()
+
+
+@router.get("/{owner_id}/summary", response_model=OwnerSummary)
+def owner_summary(owner_id: int, db: SessionDep, year: int | None = None):
+    # Imported here, not at the top: pets.py already imports Owner from this file.
+    from petcare.pets import Pet
+
+    find_owner(db, owner_id)
+    pet_ids = list(db.scalars(select(Pet.id).where(Pet.owner_id == owner_id)))
+    appointments = list(
+        db.scalars(select(Appointment).where(Appointment.pet_id.in_(pet_ids)))
+    )
+    pet_count, total_cents = count_pets_and_costs(pet_ids, appointments, year)
+    return OwnerSummary(
+        owner_id=owner_id,
+        year=year,
+        pet_count=pet_count,
+        total_spent=from_cents(total_cents),
+    )
