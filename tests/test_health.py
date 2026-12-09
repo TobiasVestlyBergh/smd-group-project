@@ -1,3 +1,5 @@
+import datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -222,3 +224,74 @@ def test_cost_must_be_text(client):
     pet_id = create_pet(client)
     response = client.post("/api/health/", json=payload(pet_id=pet_id, cost=35.5))
     assert response.status_code == 422
+
+
+# --- Summary ----------------------------------------------------------------
+
+
+def test_summary_with_known_numbers(client):
+    luna = create_pet(client, "Luna")
+    milo = create_pet(client, "Milo")
+    next_year = datetime.date.today().year + 1
+    records = [
+        # Luna, December 2026: 35.00 + 10.00 in the month.
+        payload(pet_id=luna, record_date="2026-12-01", cost="35.00"),
+        payload(pet_id=luna, record_date="2026-12-20", cost="10.00"),
+        # Luna, March 2026: only in the year.
+        payload(pet_id=luna, record_date="2026-03-15", cost="75.00"),
+        # Luna, other year and no cost: not counted.
+        payload(pet_id=luna, record_date="2025-12-01", cost="99.00"),
+        payload(pet_id=luna, record_date="2026-12-05"),
+        # Luna, the vaccine due next.
+        payload(
+            pet_id=luna,
+            record_date="2026-06-01",
+            next_due_date=f"{next_year}-06-01",
+        ),
+        # Milo: not Luna's money.
+        payload(pet_id=milo, record_date="2026-12-01", cost="500.00"),
+    ]
+    for data in records:
+        assert client.post("/api/health/", json=data).status_code == 201
+
+    response = client.get(f"/api/health/summary?pet_id={luna}&year=2026&month=12")
+    assert response.status_code == 200
+    assert response.json() == {
+        "pet_id": luna,
+        "year": 2026,
+        "month": 12,
+        "monthly_cost": "45.00",
+        "yearly_cost": "120.00",
+        "next_vaccination_due": f"{next_year}-06-01",
+    }
+
+
+def test_summary_without_records(client):
+    pet_id = create_pet(client)
+    response = client.get(f"/api/health/summary?pet_id={pet_id}&year=2026&month=12")
+    assert response.status_code == 200
+    assert response.json()["monthly_cost"] == "0.00"
+    assert response.json()["yearly_cost"] == "0.00"
+    assert response.json()["next_vaccination_due"] is None
+
+
+def test_summary_unknown_pet_returns_404(client):
+    response = client.get("/api/health/summary?pet_id=999&year=2026&month=12")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Pet not found"
+
+
+def test_summary_month_out_of_range_returns_400(client):
+    pet_id = create_pet(client)
+    for month in [0, 13]:
+        url = f"/api/health/summary?pet_id={pet_id}&year=2026&month={month}"
+        assert client.get(url).status_code == 400, month
+
+
+def test_summary_missing_parameter_returns_422(client):
+    pet_id = create_pet(client)
+    assert (
+        client.get(f"/api/health/summary?pet_id={pet_id}&year=2026").status_code == 422
+    )
+    assert client.get("/api/health/summary?year=2026&month=12").status_code == 422
+    assert client.get("/api/health/summary").status_code == 422

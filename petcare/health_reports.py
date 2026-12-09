@@ -5,8 +5,12 @@ or the database (same idea as pet_reports.py and owner_reports.py).
 """
 
 import datetime
+from typing import TYPE_CHECKING
 
-from petcare.health import HealthRecord
+if TYPE_CHECKING:
+    # Only for type hints: health.py imports this module, so a normal import
+    # here would be circular.
+    from petcare.health import HealthRecord
 
 
 def health_costs(records: list[HealthRecord], year: int, month: int) -> tuple[int, int]:

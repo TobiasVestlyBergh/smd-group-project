@@ -19,6 +19,7 @@ from sqlalchemy import Date, ForeignKey, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from petcare.db import Base, get_session
+from petcare.health_reports import health_costs, next_vaccination_due
 from petcare.pets import Pet
 
 router = APIRouter(prefix="/api/health", tags=["health"])
@@ -89,6 +90,17 @@ def to_read(record: HealthRecord) -> HealthRecordRead:
         notes=record.notes,
         cost=cost,
     )
+
+
+class HealthSummary(BaseModel):
+    """Calculated result for one pet: costs for a month and year, next vaccine."""
+
+    pet_id: int
+    year: int
+    month: int
+    monthly_cost: str  # decimal string in EUR, e.g. "35.00"
+    yearly_cost: str
+    next_vaccination_due: datetime.date | None
 
 
 # --- Money ------------------------------------------------------------------
@@ -179,6 +191,30 @@ def list_health_records(
     if record_type is not None:
         query = query.where(HealthRecord.record_type == record_type)
     return [to_read(record) for record in session.scalars(query)]
+
+
+# "/summary" must stay above "/{record_id}", or FastAPI reads "summary" as an id.
+@router.get("/summary", response_model=HealthSummary)
+def get_health_summary(pet_id: int, year: int, month: int, session: SessionDep):
+    if month < 1 or month > 12:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "month must be between 1 and 12"
+        )
+    if session.get(Pet, pet_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Pet not found")
+
+    records = list(
+        session.scalars(select(HealthRecord).where(HealthRecord.pet_id == pet_id))
+    )
+    monthly_cents, yearly_cents = health_costs(records, year, month)
+    return HealthSummary(
+        pet_id=pet_id,
+        year=year,
+        month=month,
+        monthly_cost=cents_to_str(monthly_cents),
+        yearly_cost=cents_to_str(yearly_cents),
+        next_vaccination_due=next_vaccination_due(records, datetime.date.today()),
+    )
 
 
 @router.get("/{record_id}", response_model=HealthRecordRead)
