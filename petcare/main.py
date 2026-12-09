@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -11,7 +12,11 @@ from petcare.pets import router as pets_router
 app = FastAPI(title="PetCare")
 
 
-CORS_ORIGINS = ["http://localhost:5500", "http://127.0.0.1:5500"]
+CORS_ORIGINS = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5500,http://127.0.0.1:5500,"
+    "http://localhost:8080,http://127.0.0.1:8080",
+).split(",")
 
 app.add_middleware(
     CORSMiddleware,
