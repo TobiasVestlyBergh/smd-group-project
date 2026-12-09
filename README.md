@@ -124,7 +124,7 @@ The financial dashboard will combine information from all five modules to displa
 
 Open http://127.0.0.1:8000/docs to see and test the endpoints.
 
-### How to run the checks
+## How to run the checks
 
     uv run ruff check
     uv run ruff format --check
