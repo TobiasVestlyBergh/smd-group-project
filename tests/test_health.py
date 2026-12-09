@@ -214,7 +214,7 @@ def test_cost_is_returned_as_decimal_text(client):
 
 def test_invalid_cost_returns_400(client):
     pet_id = create_pet(client)
-    for bad in ["-1.00", "12.345", "abc", "", "NaN"]:
+    for bad in ["-1.00", "12.345", "abc", "", "NaN", "100000.01", "1" + "0" * 20]:
         response = client.post("/api/health/", json=payload(pet_id=pet_id, cost=bad))
         assert response.status_code == 400, bad
 

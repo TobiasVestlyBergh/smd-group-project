@@ -106,6 +106,9 @@ class HealthSummary(BaseModel):
 # --- Money ------------------------------------------------------------------
 
 
+MAX_COST = Decimal("100000.00")  # keeps the cents inside SQLite's integer range
+
+
 def parse_cost_to_cents(value: str) -> int:
     """Turn a decimal string such as "35.00" into whole cents (never a float)."""
     try:
@@ -118,8 +121,10 @@ def parse_cost_to_cents(value: str) -> int:
             status.HTTP_400_BAD_REQUEST,
             "cost must be a decimal with at most 2 decimals, e.g. 35.00",
         )
-    if amount < 0:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "cost cannot be negative")
+    if amount < 0 or amount > MAX_COST:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "cost must be between 0.00 and 100000.00"
+        )
     return int(amount * 100)
 
 
