@@ -36,7 +36,7 @@ Manages information about pet owners and connects each owner to their pets.
 
 Keeps track of vaccinations, medical history and separately charged health expenses.
 
-**Calculated result:** Total health-related expenses and the next upcoming vaccination date.
+**Calculated result:** Monthly and yearly health expenses per pet and the next upcoming vaccination date (`GET /api/health/summary?pet_id=1&year=2026&month=12`). Costs are counted by `record_date`, and records without a cost are skipped. The next vaccination is the closest `next_due_date` from today on among the pet's `vaccination` records, or `null` if there is none. A health record's `cost` is only for expenses paid separately from a vet appointment (for example a vaccine bought at a pharmacy, or a lab test billed apart). If it was part of the appointment fee, `cost` stays empty, because Vet Appointments already counts it, so the same expense is not counted twice.
 
 ### 4. Vet Appointments
 
