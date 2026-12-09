@@ -149,3 +149,41 @@ def list_upcoming(
     appointments = session.scalars(query).all()
     later = upcoming(appointments, datetime.now())
     return [to_out(appointment) for appointment in later]
+
+
+def find_appointment(session: Session, appointment_id: int) -> Appointment:
+    appointment = session.get(Appointment, appointment_id)
+    if appointment is None:
+        raise HTTPException(404, "Appointment not found")
+    return appointment
+
+
+@router.get("/{appointment_id}")
+def get_appointment(appointment_id: int, session: SessionDep) -> AppointmentOut:
+    return to_out(find_appointment(session, appointment_id))
+
+
+@router.put("/{appointment_id}")
+def update_appointment(
+    appointment_id: int, new: NewAppointment, session: SessionDep
+) -> AppointmentOut:
+    appointment = find_appointment(session, appointment_id)
+    try:
+        cost_cents = to_cents(new.cost)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    appointment.pet_id = new.pet_id
+    appointment.scheduled_at = new.scheduled_at
+    appointment.vet_name = new.vet_name
+    appointment.reason = new.reason
+    appointment.cost_cents = cost_cents
+    session.commit()
+    session.refresh(appointment)
+    return to_out(appointment)
+
+
+@router.delete("/{appointment_id}", status_code=204)
+def delete_appointment(appointment_id: int, session: SessionDep) -> None:
+    appointment = find_appointment(session, appointment_id)
+    session.delete(appointment)
+    session.commit()

@@ -225,3 +225,54 @@ def test_upcoming_endpoint(client):
 
     only_pet_2 = client.get("/api/appointments/upcoming?pet_id=2").json()
     assert [a["pet_id"] for a in only_pet_2] == [2]
+
+
+# --- Read one, update, delete -----------------------------------------------
+
+
+def test_get_one_appointment(client):
+    client.post("/api/appointments/", json=appointment())
+    response = client.get("/api/appointments/1")
+    assert response.status_code == 200
+    assert response.json()["vet_name"] == "Dr. López"
+
+
+def test_get_a_missing_appointment_gets_404(client):
+    response = client.get("/api/appointments/99")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Appointment not found"
+
+
+def test_update_an_appointment(client):
+    client.post("/api/appointments/", json=appointment())
+    response = client.put(
+        "/api/appointments/1", json=appointment(reason="Vaccine", cost="30.00")
+    )
+    assert response.status_code == 200
+    assert response.json()["reason"] == "Vaccine"
+    assert response.json()["cost"] == "30.00"
+    assert client.get("/api/appointments/1").json()["reason"] == "Vaccine"
+
+
+def test_update_with_a_negative_cost_gets_400_and_changes_nothing(client):
+    client.post("/api/appointments/", json=appointment())
+    response = client.put("/api/appointments/1", json=appointment(cost="-5.00"))
+    assert response.status_code == 400
+    assert client.get("/api/appointments/1").json()["cost"] == "45.00"
+
+
+def test_update_a_missing_appointment_gets_404(client):
+    response = client.put("/api/appointments/99", json=appointment())
+    assert response.status_code == 404
+
+
+def test_delete_an_appointment(client):
+    client.post("/api/appointments/", json=appointment())
+    response = client.delete("/api/appointments/1")
+    assert response.status_code == 204
+    assert client.get("/api/appointments/1").status_code == 404
+
+
+def test_delete_a_missing_appointment_gets_404(client):
+    response = client.delete("/api/appointments/99")
+    assert response.status_code == 404
