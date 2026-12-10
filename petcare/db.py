@@ -1,11 +1,13 @@
 """Shared database setup for PetCare.
 
-All modules use the same SQLite database (petcare.db).
+All modules share one database, chosen by DATABASE_URL: SQLite (petcare.db)
+by default and in the tests, PostgreSQL in Docker Compose and Azure.
 To create a table, make a class that inherits from Base.
 To use the database in a route, add: db: Session = Depends(get_session)
 
 Foreign keys are enforced: SQLite ignores them unless PRAGMA foreign_keys=ON
-is run on every new connection, so enable_foreign_keys does that. A row that
+is run on every new connection, so enable_foreign_keys does that (only on
+SQLite: PostgreSQL always enforces them and has no PRAGMA). A row that
 points to a pet or owner that does not exist is then refused by the database
 itself, as a second safety net behind the API's 404 checks.
 """
@@ -22,15 +24,16 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+engine = create_engine(DATABASE_URL)
 
 
 @event.listens_for(engine, "connect")
 def enable_foreign_keys(dbapi_connection, connection_record):
     """Turn on foreign keys for each new SQLite connection."""
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
+    if engine.dialect.name == "sqlite":
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 
 SessionLocal = sessionmaker(bind=engine)

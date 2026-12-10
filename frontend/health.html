@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PetCare · Health Records</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="shell.css">
+    <script src="config.js" defer></script>
+    <script src="api.js" defer></script>
+    <script src="health.js" defer></script>
+  </head>
+  <body>
+    <h1>Health Records</h1>
+    <nav>
+      <a href="index.html">Dashboard</a> |
+      <a href="pets.html">Pet Profiles</a> |
+      <a href="owners.html">Owners</a> |
+      <a href="health.html">Health Records</a> |
+      <a href="appointments.html">Vet Appointments</a> |
+      <a href="medications.html">Medications</a>
+    </nav>
+    <p id="message"></p>
+
+    <section>
+      <h2>Health records</h2>
+      <form id="filter">
+        <label>Pet id <input name="pet_id" type="number" min="1"></label>
+        <label>Type
+          <select name="record_type">
+            <option value="">All</option>
+            <option value="vaccination">Vaccination</option>
+            <option value="checkup">Checkup</option>
+            <option value="illness">Illness</option>
+            <option value="surgery">Surgery</option>
+          </select>
+        </label>
+        <button type="submit">Filter</button>
+        <button type="button" id="show-all">Show all</button>
+      </form>
+      <table id="records">
+        <thead>
+          <tr>
+            <th>Id</th>
+            <th>Pet</th>
+            <th>Type</th>
+            <th>Title</th>
+            <th>Date</th>
+            <th>Next due</th>
+            <th>Vet</th>
+            <th class="amount">Cost</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Summary for a pet</h2>
+      <form id="summary-filter">
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Month <input name="month" type="month" required></label>
+        <button type="submit">Show summary</button>
+      </form>
+      <table id="summary">
+        <thead>
+          <tr>
+            <th>Pet</th>
+            <th>Period</th>
+            <th class="amount">Monthly cost</th>
+            <th class="amount">Yearly cost</th>
+            <th>Next vaccination due</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>New health record</h2>
+      <form id="new-record">
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Type
+          <select name="record_type" required>
+            <option value="vaccination">Vaccination</option>
+            <option value="checkup">Checkup</option>
+            <option value="illness">Illness</option>
+            <option value="surgery">Surgery</option>
+          </select>
+        </label>
+        <label>Title <input name="title" placeholder="Rabies vaccine" required></label>
+        <label>Date <input name="record_date" type="date" required></label>
+        <label>Next due (optional) <input name="next_due_date" type="date"></label>
+        <label>Vet (optional) <input name="vet_name"></label>
+        <label>Notes (optional) <input name="notes"></label>
+        <label>Cost in EUR, if not paid in an appointment (optional) <input name="cost" placeholder="35.00"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Update health record</h2>
+      <form id="update-record">
+        <label>Record id <input name="record_id" type="number" min="1" required></label>
+        <label>Pet id <input name="pet_id" type="number" min="1" required></label>
+        <label>Type
+          <select name="record_type" required>
+            <option value="vaccination">Vaccination</option>
+            <option value="checkup">Checkup</option>
+            <option value="illness">Illness</option>
+            <option value="surgery">Surgery</option>
+          </select>
+        </label>
+        <label>Title <input name="title" placeholder="Rabies vaccine" required></label>
+        <label>Date <input name="record_date" type="date" required></label>
+        <label>Next due (optional) <input name="next_due_date" type="date"></label>
+        <label>Vet (optional) <input name="vet_name"></label>
+        <label>Notes (optional) <input name="notes"></label>
+        <label>Cost in EUR, if not paid in an appointment (optional) <input name="cost" placeholder="35.00"></label>
+        <button type="submit">Update</button>
+      </form>
+    </section>
+  </body>
+</html>
