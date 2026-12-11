@@ -24,7 +24,7 @@ Our group has 5 members, and each member is responsible for one module and one s
 
 Allows users to register their pets and manage information such as name, age and breed.
 
-**Calculated result:** Monthly and yearly expenses per pet by combining the costs from the other modules.
+**Calculated result:** Monthly and yearly expenses per pet by combining veterinary, health and medication costs (`GET /api/pets/{id}/expenses?year=2026&month=12`).
 
 ### 2. Owners
 
