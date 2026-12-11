@@ -139,6 +139,42 @@ Open http://127.0.0.1:8000/docs to see and test the endpoints.
 
 Data is stored in the `petcare-data` Docker volume, so it survives restarts.
 
+## Azure
+
+The team's Azure resources live in the resource group `rg-smd-g9` (created by the instructor in IE's subscription). The values come from `~/smd/azure.sh`, which is kept outside the repository:
+
+    LOCATION=westeurope
+    RG=rg-smd-g9
+    ACR=petcareg9
+    GH_REPO=TobiasVestlyBergh/smd-group-project
+
+Load them in every new terminal with `source ~/smd/azure.sh`.
+
+1. Sign in and check the subscription:
+
+        az login --tenant 5ca2bc70-353c-4d1f-b7d7-7f2b2259df68
+        az account show --output table
+
+2. Check that the providers are registered (they were already registered in IE's subscription):
+
+        for p in Microsoft.ContainerRegistry Microsoft.App Microsoft.OperationalInsights Microsoft.DBforPostgreSQL Microsoft.ManagedIdentity; do echo "$p: $(az provider show --namespace $p --query registrationState --output tsv)"; done
+
+3. The resource group already exists, so check it instead of creating it:
+
+        az group show --name "$RG" --output table
+
+4. Create the registry (Basic tier, about USD 5 a month):
+
+        az acr check-name --name "$ACR" --output table
+        az acr create --resource-group "$RG" --name "$ACR" --sku Basic --output table
+
+5. Sign in to the registry, then build the API image for `linux/amd64` and push it:
+
+        az acr login --name "$ACR"
+        docker build --platform linux/amd64 -t "$ACR.azurecr.io/petcare-api:manual" .
+        docker push "$ACR.azurecr.io/petcare-api:manual"
+        az acr repository show-tags --name "$ACR" --repository petcare-api --output table
+
 ## Remaining Milestones
 
 **Milestone 3:** Updated financial theme, calculated results and shared responsibilities documented in the README. All modules integrated into one API and database, with `docker compose up` starting the application.
