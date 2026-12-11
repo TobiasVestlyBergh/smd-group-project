@@ -172,3 +172,49 @@ def get_pet_vet_costs(pet_id: int, year: int, month: int, db: SessionDep):
         monthly_cost=from_cents(monthly_cents),
         yearly_cost=from_cents(yearly_cents),
     )
+
+
+class PetExpenses(BaseModel):
+    pet_id: int
+    year: int
+    month: int
+    monthly_vet: Decimal
+    yearly_vet: Decimal
+    monthly_health: Decimal
+    yearly_health: Decimal
+    monthly_medications: Decimal
+    yearly_medications: Decimal
+    monthly_total: Decimal
+    yearly_total: Decimal
+
+
+@router.get("/{pet_id}/expenses", response_model=PetExpenses)
+def get_pet_expenses(pet_id: int, year: int, month: int, db: SessionDep):
+    from petcare.health import get_health_summary
+    from petcare.medications import medication_costs
+
+    if year < 2000 or year > 2100:
+        raise HTTPException(400, "Year must be between 2000 and 2100")
+
+    vet = get_pet_vet_costs(pet_id, year, month, db)
+    health = get_health_summary(pet_id, year, month, db)
+
+    monthly_medications = Decimal(medication_costs(db, pet_id, year, month).total)
+    yearly_medications = Decimal(medication_costs(db, pet_id, year).total)
+
+    monthly_health = Decimal(health.monthly_cost)
+    yearly_health = Decimal(health.yearly_cost)
+
+    return PetExpenses(
+        pet_id=pet_id,
+        year=year,
+        month=month,
+        monthly_vet=vet.monthly_cost,
+        yearly_vet=vet.yearly_cost,
+        monthly_health=monthly_health,
+        yearly_health=yearly_health,
+        monthly_medications=monthly_medications,
+        yearly_medications=yearly_medications,
+        monthly_total=(vet.monthly_cost + monthly_health + monthly_medications),
+        yearly_total=(vet.yearly_cost + yearly_health + yearly_medications),
+    )
