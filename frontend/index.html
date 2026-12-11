@@ -13,7 +13,6 @@
   </head>
   <body>
     <h1>PetCare</h1>
-
     <nav>
       <a href="index.html">Dashboard</a> |
       <a href="pets.html">Pet Profiles</a> |
@@ -27,20 +26,46 @@
 
     <section>
       <h2>Financial dashboard</h2>
-      <p>Track veterinary costs for your pets.</p>
+      <p>Track veterinary, health and medication expenses.</p>
 
       <form id="cost-filter">
-        <label>Year <input name="year" type="number" min="1" required></label>
-        <label>Month <input name="month" type="number" min="1" max="12" required></label>
+        <label>Year
+          <input name="year" type="number" min="2000" max="2100" required>
+        </label>
+        <label>Month
+          <input name="month" type="number" min="1" max="12" required>
+        </label>
         <button type="submit">Calculate</button>
       </form>
+
+      <h3>Expenses per pet</h3>
 
       <table id="dashboard">
         <thead>
           <tr>
             <th>Pet</th>
-            <th>Monthly vet costs</th>
-            <th>Yearly vet costs</th>
+            <th>Owner</th>
+            <th>Monthly vet</th>
+            <th>Monthly health</th>
+            <th>Monthly medication</th>
+            <th>Monthly total</th>
+            <th>Yearly total</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Expenses per owner</h2>
+
+      <table id="owner-dashboard">
+        <thead>
+          <tr>
+            <th>Owner</th>
+            <th>Pets</th>
+            <th>Monthly total</th>
+            <th>Yearly total</th>
           </tr>
         </thead>
         <tbody></tbody>
