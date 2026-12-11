@@ -11,11 +11,11 @@ services:
     restart: unless-stopped
 
   web:
-    image: nginx:alpine
+    build: ./frontend
     ports:
       - "${WEB_PORT:-8080}:80"
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
+    environment:
+      API_BASE: http://localhost:8000/api
     depends_on:
       - api
     restart: unless-stopped
