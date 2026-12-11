@@ -1,15 +1,16 @@
 """Shared database setup for PetCare.
 
 All modules share one database, chosen by DATABASE_URL: SQLite (petcare.db)
-by default and in the tests, PostgreSQL in Docker Compose and Azure.
+by default, in the tests and in Docker Compose; Azure SQL in the cloud.
 To create a table, make a class that inherits from Base.
 To use the database in a route, add: db: Session = Depends(get_session)
 
 Foreign keys are enforced: SQLite ignores them unless PRAGMA foreign_keys=ON
 is run on every new connection, so enable_foreign_keys does that (only on
-SQLite: PostgreSQL always enforces them and has no PRAGMA). A row that
-points to a pet or owner that does not exist is then refused by the database
-itself, as a second safety net behind the API's 404 checks.
+SQLite: other databases, such as Azure SQL, always enforce them and have no
+PRAGMA). A row that points to a pet or owner that does not exist is then
+refused by the database itself, as a second safety net behind the API's 404
+checks.
 """
 
 import os
