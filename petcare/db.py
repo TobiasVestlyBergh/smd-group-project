@@ -1,8 +1,7 @@
 """Shared database setup for PetCare.
 
 All modules share one database, chosen by DATABASE_URL: SQLite (petcare.db)
-by default and in the tests, PostgreSQL in Docker Compose. PostgreSQL URLs
-must use the psycopg driver: postgresql+psycopg://user:password@host/db.
+by default and in the tests, PostgreSQL in Docker Compose and Azure.
 To create a table, make a class that inherits from Base.
 To use the database in a route, add: db: Session = Depends(get_session)
 

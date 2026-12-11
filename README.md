@@ -66,7 +66,7 @@ The financial dashboard will combine information from all five modules to displa
 
 ## Conventions agreement
 
-**Stack:** Python 3.14, uv, FastAPI, SQLAlchemy, SQLite (local and tests) and PostgreSQL (Docker Compose). Ruff checks the code and pytest runs the tests. Docker Compose, GitHub Actions and Azure will be used for integration and deployment.
+**Stack:** Python 3.14, uv, FastAPI, SQLAlchemy and SQLite. Ruff checks the code and pytest runs the tests. Docker Compose, GitHub Actions and Azure will be used for integration and deployment.
 
 **Package and files:** one package, `petcare`, in the folder `petcare/`, at the root of the repository.
 
@@ -90,7 +90,7 @@ The financial dashboard will combine information from all five modules to displa
 | Vet Appointments | `/api/appointments/` |
 | Medications & Reminders | `/api/medications/` |
 
-**Database:** one shared database, chosen by `DATABASE_URL`. Locally and in the tests it is SQLite (`petcare.db`); in Docker Compose it is PostgreSQL. The tables are created when the API starts. It is never committed (`*.db` is in `.gitignore`). Each module has its own table: `pets`, `owners`, `health_records`, `appointments`, `medications`.
+**Database:** one shared SQLite database, `petcare.db`, created when the API starts. It is never committed (`*.db` is in `.gitignore`). Each module has its own table: `pets`, `owners`, `health_records`, `appointments`, `medications`.
 
 **IDs and links:** every table has an integer `id` as its primary key. Foreign keys are named `<thing>_id`. Pets are connected to owners through `owner_id`. Health records, appointments and medications will be connected to pets through `pet_id`.
 
@@ -137,7 +137,7 @@ Open http://127.0.0.1:8000/docs to see and test the endpoints.
 3. Open the app at http://localhost:8080 and the API docs at http://localhost:8000/docs
 4. Stop with `docker compose down`. Add `-v` to also delete the database volume.
 
-The API uses the PostgreSQL `db` service. Its data is stored in the `postgres-data` Docker volume, so it survives restarts.
+Data is stored in the `petcare-data` Docker volume, so it survives restarts.
 
 ## Remaining Milestones
 
