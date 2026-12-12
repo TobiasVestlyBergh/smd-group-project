@@ -64,15 +64,19 @@
     </section>
 
     <section>
-      <h2>Veterinary costs</h2>
+            <h2>Pet expenses</h2>
       <form id="vet-costs">
         <label>Pet id <input name="pet_id" type="number" min="1" required></label>
-        <label>Year <input name="year" type="number" min="1" required></label>
+        <label>Year <input name="year" type="number" min="2000" max="2100" required></label>
         <label>Month <input name="month" type="number" min="1" max="12" required></label>
         <button type="submit">Calculate</button>
       </form>
-      <p>Monthly cost: €<span id="monthly-cost">0.00</span></p>
-      <p>Yearly cost: €<span id="yearly-cost">0.00</span></p>
+
+      <p>Monthly veterinary cost: €<span id="monthly-vet">0.00</span></p>
+      <p>Monthly health cost: €<span id="monthly-health">0.00</span></p>
+      <p>Monthly medication cost: €<span id="monthly-medications">0.00</span></p>
+      <p>Monthly total: €<span id="monthly-cost">0.00</span></p>
+      <p>Yearly total: €<span id="yearly-cost">0.00</span></p>
     </section>
   </body>
 </html>

@@ -374,3 +374,110 @@ def test_delete_pet_with_medication_gets_400(client):
     assert response.status_code == 400
     assert response.json()["detail"] == "Pet has existing records"
     assert client.get(f"/api/pets/{pet_id}").status_code == 200
+
+
+def test_combined_pet_expenses(client):
+    owner = client.post(
+        "/api/owners/",
+        json={
+            "name": "John Smith",
+            "email": "john@example.com",
+        },
+    )
+    assert owner.status_code == 201
+
+    pet = client.post(
+        "/api/pets/",
+        json={
+            "name": "Max",
+            "age": 4,
+            "breed": "Labrador",
+            "owner_id": owner.json()["id"],
+        },
+    )
+    assert pet.status_code == 201
+    pet_id = pet.json()["id"]
+
+    appointment = client.post(
+        "/api/appointments/",
+        json={
+            "pet_id": pet_id,
+            "scheduled_at": "2026-12-01T10:00:00",
+            "vet_name": "Test Vet",
+            "reason": "Checkup",
+            "cost": "120.00",
+        },
+    )
+    assert appointment.status_code == 201
+
+    health = client.post(
+        "/api/health/",
+        json={
+            "pet_id": pet_id,
+            "record_type": "vaccination",
+            "title": "Vaccination",
+            "record_date": "2026-12-02",
+            "cost": "30.00",
+        },
+    )
+    assert health.status_code == 201
+
+    medication = client.post(
+        "/api/medications/",
+        json={
+            "pet_id": pet_id,
+            "name": "Test Medication",
+            "dosage": "1 tablet",
+            "frequency_hours": 24,
+            "start_at": "2026-12-03T10:00:00",
+            "purchase_cost": "25.00",
+            "purchase_date": "2026-12-03",
+        },
+    )
+    assert medication.status_code == 201
+
+    response = client.get(f"/api/pets/{pet_id}/expenses?year=2026&month=12")
+    assert response.status_code == 200
+    result = response.json()
+
+    assert result["monthly_vet"] == "120.00"
+    assert result["monthly_health"] == "30.00"
+    assert result["monthly_medications"] == "25.00"
+    assert result["monthly_total"] == "175.00"
+    assert result["yearly_total"] == "175.00"
+
+    november = client.get(f"/api/pets/{pet_id}/expenses?year=2026&month=11")
+    assert november.status_code == 200
+    assert november.json()["monthly_total"] == "0.00"
+    assert november.json()["yearly_total"] == "175.00"
+
+
+def test_expenses_for_missing_pet(client):
+    response = client.get("/api/pets/999/expenses?year=2026&month=12")
+    assert response.status_code == 404
+
+
+def test_expenses_invalid_month(client):
+    owner = client.post(
+        "/api/owners/",
+        json={
+            "name": "John Smith",
+            "email": "john@example.com",
+        },
+    )
+    assert owner.status_code == 201
+
+    pet = client.post(
+        "/api/pets/",
+        json={
+            "name": "Max",
+            "age": 4,
+            "breed": "Labrador",
+            "owner_id": owner.json()["id"],
+        },
+    )
+    assert pet.status_code == 201
+    pet_id = pet.json()["id"]
+
+    response = client.get(f"/api/pets/{pet_id}/expenses?year=2026&month=13")
+    assert response.status_code == 400
