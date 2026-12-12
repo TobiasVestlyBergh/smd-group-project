@@ -13,6 +13,8 @@
   </head>
   <body>
     <h1>PetCare</h1>
+    <p class="brand-subtitle">Pet health &amp; financial management</p>
+
     <nav>
       <a href="index.html">Dashboard</a> |
       <a href="pets.html">Pet Profiles</a> |
@@ -25,8 +27,8 @@
     <p id="message"></p>
 
     <section>
-      <h2>Financial dashboard</h2>
-      <p>Track veterinary, health and medication expenses.</p>
+      <h2>Financial overview</h2>
+      <p>Manage your pets' care and expenses in one place.</p>
 
       <form id="cost-filter">
         <label>Year
@@ -38,7 +40,68 @@
         <button type="submit">Calculate</button>
       </form>
 
-      <h3>Expenses per pet</h3>
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span class="summary-icon">💳</span>
+          <span>Monthly expenses</span>
+          <strong id="summary-monthly">—</strong>
+        </div>
+
+        <div class="summary-card">
+          <span class="summary-icon">📅</span>
+          <span>Yearly expenses</span>
+          <strong id="summary-yearly">—</strong>
+        </div>
+
+        <div class="summary-card">
+          <span class="summary-icon">🐾</span>
+          <span>Registered pets</span>
+          <strong id="summary-pets">—</strong>
+        </div>
+
+        <div class="summary-card">
+          <span class="summary-icon">👤</span>
+          <span>Pet owners</span>
+          <strong id="summary-owners">—</strong>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Monthly expense breakdown</h2>
+
+      <div class="expense-overview">
+        <div id="expense-chart" class="expense-chart">
+          <div class="chart-center">
+            <strong id="chart-total">—</strong>
+            <span>Monthly total</span>
+          </div>
+        </div>
+
+        <div class="chart-legend">
+          <div class="legend-row">
+            <span class="legend-dot vet-color"></span>
+            <span>Veterinary</span>
+            <strong id="chart-vet">—</strong>
+          </div>
+
+          <div class="legend-row">
+            <span class="legend-dot health-color"></span>
+            <span>Health records</span>
+            <strong id="chart-health">—</strong>
+          </div>
+
+          <div class="legend-row">
+            <span class="legend-dot medication-color"></span>
+            <span>Medications</span>
+            <strong id="chart-medications">—</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Expenses per pet</h2>
 
       <table id="dashboard">
         <thead>
