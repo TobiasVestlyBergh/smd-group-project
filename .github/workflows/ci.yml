@@ -19,3 +19,71 @@ jobs:
         run: uv run ruff format --check
       - name: Tests
         run: uv run pytest
+
+  # Builds the two images and pushes them to the registry, only on main and only if
+  # the checks passed. Each image is tagged with the commit it was built from.
+  images:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job ask GitHub for the token that azure/login exchanges with Azure
+    env:
+      REGISTRY: ${{ vars.ACR_NAME }}.azurecr.io
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to Azure as the identity of the workflow
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign in to the registry
+        run: az acr login --name ${{ vars.ACR_NAME }}
+      - name: Build and push the image of the API
+        run: |
+          docker build -t $REGISTRY/petcare-api:$GITHUB_SHA .
+          docker push $REGISTRY/petcare-api:$GITHUB_SHA
+      - name: Build and push the image of the web page
+        run: |
+          docker build -t $REGISTRY/petcare-web:$GITHUB_SHA frontend
+          docker push $REGISTRY/petcare-web:$GITHUB_SHA
+
+
+  # Deploys the images of this commit to the two Container Apps, and checks that the API answers.
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      REGISTRY: ${{ vars.ACR_NAME }}.azurecr.io
+      RG: ${{ vars.RESOURCE_GROUP }}
+    steps:
+      - name: Sign in to Azure as the identity of the workflow
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy the API
+        run: az containerapp update --name petcare-api --resource-group $RG --image $REGISTRY/petcare-api:$GITHUB_SHA --output none
+      - name: Deploy the web page
+        run: az containerapp update --name petcare-web --resource-group $RG --image $REGISTRY/petcare-web:$GITHUB_SHA --output none
+      - name: Check that the API answers
+        run: |
+          API_URL=https://$(az containerapp show --name petcare-api --resource-group $RG --query properties.configuration.ingress.fqdn --output tsv)
+          # The first request may wake the API up: try for up to two minutes.
+          for attempt in $(seq 1 12); do
+            if curl --silent --fail --max-time 10 "$API_URL/api/pets/"; then
+              echo
+              echo "The API answers at $API_URL"
+              exit 0
+            fi
+            echo "Attempt $attempt: no answer yet"
+            sleep 10
+          done
+          echo "The API doesn't answer at $API_URL"
+          exit 1
