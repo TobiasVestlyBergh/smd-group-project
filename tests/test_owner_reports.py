@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,7 +8,9 @@ from sqlalchemy.pool import StaticPool
 
 from petcare.appointments import Appointment
 from petcare.db import Base, get_session
+from petcare.health import HealthRecord
 from petcare.main import app
+from petcare.medications import Medication
 from petcare.owner_reports import count_pets_and_costs
 
 
@@ -150,3 +152,82 @@ def test_a_year_that_is_not_a_number_is_422(client):
     ana = add_owner(client, "Ana")
     response = client.get(f"/api/owners/{ana}/summary?year=last")
     assert response.status_code == 422
+
+
+# Health and medication costs
+
+
+def health_cost(pet_id, year, cost_cents):
+    return HealthRecord(
+        pet_id=pet_id,
+        record_type="vaccination",
+        title="Rabies vaccine",
+        record_date=date(year, 6, 1),
+        cost_cents=cost_cents,
+    )
+
+
+def medication_cost(pet_id, year, cost_cents, bought=True):
+    return Medication(
+        pet_id=pet_id,
+        name="Pills",
+        dosage="5 mg",
+        frequency_hours=24,
+        start_at=datetime(year, 6, 1, 8),
+        purchase_cost_cents=cost_cents,
+        purchase_date=date(year, 6, 1) if bought else None,
+    )
+
+
+def test_adds_health_and_medication_costs():
+    appointments = [visit(1, 2026, 4500)]
+    health_records = [health_cost(1, 2026, 3500)]
+    medications = [medication_cost(1, 2026, 1250)]
+    result = count_pets_and_costs([1], appointments, None, health_records, medications)
+    assert result == (1, 9250)
+
+
+def test_health_and_medication_costs_of_other_years_and_owners_are_skipped():
+    health_records = [health_cost(1, 2025, 1000), health_cost(9, 2026, 999)]
+    medications = [medication_cost(1, 2025, 500), medication_cost(9, 2026, 700)]
+    result = count_pets_and_costs([1], [], 2026, health_records, medications)
+    assert result == (1, 0)
+
+
+def test_a_medication_without_a_purchase_date_is_skipped():
+    medications = [medication_cost(1, 2026, 800, bought=False)]
+    assert count_pets_and_costs([1], [], None, [], medications) == (1, 0)
+
+
+def test_the_summary_adds_all_three_costs(client):
+    ana = add_owner(client, "Ana")
+    max_id = add_pet(client, ana, "Max")
+    add_appointment(client, max_id, "2026-03-10T10:00:00", "45.00")
+    response = client.post(
+        "/api/health/",
+        json={
+            "pet_id": max_id,
+            "record_type": "vaccination",
+            "title": "Rabies vaccine",
+            "record_date": "2026-04-01",
+            "cost": "35.00",
+        },
+    )
+    assert response.status_code == 201
+    response = client.post(
+        "/api/medications/",
+        json={
+            "pet_id": max_id,
+            "name": "Pills",
+            "dosage": "5 mg",
+            "frequency_hours": 24,
+            "start_at": "2026-05-01T08:00:00",
+            "purchase_cost": "12.50",
+            "purchase_date": "2026-05-01",
+        },
+    )
+    assert response.status_code == 201
+
+    response = client.get(f"/api/owners/{ana}/summary")
+    assert response.status_code == 200
+    assert response.json()["total_spent"] == "92.50"

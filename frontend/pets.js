@@ -102,23 +102,36 @@ costsForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(costsForm));
 
+  document.querySelector("#monthly-vet").textContent = "—";
+  document.querySelector("#monthly-health").textContent = "—";
+  document.querySelector("#monthly-medications").textContent = "—";
   document.querySelector("#monthly-cost").textContent = "—";
   document.querySelector("#yearly-cost").textContent = "—";
 
   try {
     const costs = await callApi(
-      `/pets/${data.pet_id}/vet-costs?year=${data.year}&month=${data.month}`
+      `/pets/${data.pet_id}/expenses?year=${data.year}&month=${data.month}`
     );
 
+    document.querySelector("#monthly-vet").textContent =
+      costs.monthly_vet;
+    document.querySelector("#monthly-health").textContent =
+      costs.monthly_health;
+    document.querySelector("#monthly-medications").textContent =
+      costs.monthly_medications;
     document.querySelector("#monthly-cost").textContent =
-      costs.monthly_cost;
+      costs.monthly_total;
     document.querySelector("#yearly-cost").textContent =
-      costs.yearly_cost;
+      costs.yearly_total;
 
-    showMessage(`Veterinary costs for pet ${data.pet_id}`);
+    showMessage(`Expenses for pet ${data.pet_id}`);
   } catch (error) {
     showMessage(error.message, true);
   }
 });
+
+const today = new Date();
+costsForm.elements.year.value = today.getFullYear();
+costsForm.elements.month.value = today.getMonth() + 1;
 
 refresh();

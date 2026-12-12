@@ -131,7 +131,10 @@ def delete_owner(owner_id: int, db: SessionDep):
 
 @router.get("/{owner_id}/summary", response_model=OwnerSummary)
 def owner_summary(owner_id: int, db: SessionDep, year: int | None = None):
-    # Imported here, not at the top: pets.py already imports Owner from this file.
+    # Imported here, not at the top: these modules import pets.py, which
+    # already imports Owner from this file.
+    from petcare.health import HealthRecord
+    from petcare.medications import Medication
     from petcare.pets import Pet
 
     find_owner(db, owner_id)
@@ -139,7 +142,15 @@ def owner_summary(owner_id: int, db: SessionDep, year: int | None = None):
     appointments = list(
         db.scalars(select(Appointment).where(Appointment.pet_id.in_(pet_ids)))
     )
-    pet_count, total_cents = count_pets_and_costs(pet_ids, appointments, year)
+    health_records = list(
+        db.scalars(select(HealthRecord).where(HealthRecord.pet_id.in_(pet_ids)))
+    )
+    medications = list(
+        db.scalars(select(Medication).where(Medication.pet_id.in_(pet_ids)))
+    )
+    pet_count, total_cents = count_pets_and_costs(
+        pet_ids, appointments, year, health_records, medications
+    )
     return OwnerSummary(
         owner_id=owner_id,
         year=year,
