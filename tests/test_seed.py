@@ -78,9 +78,10 @@ def test_owner_summary(client):
     sofia = ids_by_name(client, "/api/owners/")["Sofia Garcia"]
     response = client.get(f"/api/owners/{sofia}/summary?year=2026")
     assert response.status_code == 200
-    # Luna and Milo's appointments: 45.00 + 80.00 + 30.00.
+    # Luna and Milo's appointments (45.00 + 80.00 + 30.00), health records
+    # (35.00 + 50.00) and medications (12.90).
     assert response.json()["pet_count"] == 2
-    assert response.json()["total_spent"] == "155.00"
+    assert response.json()["total_spent"] == "252.90"
 
 
 def test_seed_twice_does_not_duplicate(TestSession):
