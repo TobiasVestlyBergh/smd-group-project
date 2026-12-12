@@ -36,8 +36,32 @@ def client():
             session.close()
 
     app.dependency_overrides[get_session] = get_test_session
-    yield TestClient(app)
+    client = TestClient(app)
+    # Appointments need real pets: these two get the ids 1 and 2.
+    assert create_pet(client, "Luna") == 1
+    assert create_pet(client, "Max") == 2
+    yield client
     app.dependency_overrides.clear()
+
+
+def create_pet(client, name):
+    """Create an owner and a pet through the API; return the pet id."""
+    owner = client.post(
+        "/api/owners/",
+        json={"name": "Sofia", "email": f"{name.lower()}@example.com"},
+    )
+    assert owner.status_code == 201
+    pet = client.post(
+        "/api/pets/",
+        json={
+            "name": name,
+            "age": 3,
+            "breed": "Labrador",
+            "owner_id": owner.json()["id"],
+        },
+    )
+    assert pet.status_code == 201
+    return pet.json()["id"]
 
 
 def appointment(**changes):
@@ -276,3 +300,28 @@ def test_delete_an_appointment(client):
 def test_delete_a_missing_appointment_gets_404(client):
     response = client.delete("/api/appointments/99")
     assert response.status_code == 404
+
+
+# The pet must exist
+
+
+def test_an_unknown_pet_gets_404_and_is_not_saved(client):
+    response = client.post("/api/appointments/", json=appointment(pet_id=99))
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Pet not found"
+    assert client.get("/api/appointments/").json() == []
+
+
+def test_a_broken_cost_is_checked_before_the_pet(client):
+    response = client.post("/api/appointments/", json=appointment(pet_id=99, cost="-5"))
+    assert response.status_code == 400
+
+
+def test_update_to_an_unknown_pet_gets_404_and_changes_nothing(client):
+    created = client.post("/api/appointments/", json=appointment()).json()
+    response = client.put(
+        f"/api/appointments/{created['id']}", json=appointment(pet_id=99)
+    )
+    assert response.status_code == 404
+    after = client.get(f"/api/appointments/{created['id']}").json()
+    assert after["pet_id"] == 1

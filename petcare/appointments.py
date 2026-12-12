@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import ForeignKey, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from petcare.db import Base, get_session
@@ -23,8 +23,7 @@ class Appointment(Base):
     __tablename__ = "appointments"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    # TODO: when Tobias's pets table is merged, make this a foreign key to pets.id
-    pet_id: Mapped[int]
+    pet_id: Mapped[int] = mapped_column(ForeignKey("pets.id"), index=True)
     scheduled_at: Mapped[datetime]
     vet_name: Mapped[str]
     reason: Mapped[str]
@@ -103,12 +102,22 @@ def costs_by_pet(appointments: list[Appointment]) -> list[PetCosts]:
     ]
 
 
+def check_pet_exists(session: Session, pet_id: int) -> None:
+    # Pet is imported here and not at the top of the file: pets.py already
+    # imports this module, so importing it at the top would be circular.
+    from petcare.pets import Pet
+
+    if session.get(Pet, pet_id) is None:
+        raise HTTPException(404, "Pet not found")
+
+
 @router.post("/", status_code=201)
 def create_appointment(new: NewAppointment, session: SessionDep) -> AppointmentOut:
     try:
         cost_cents = to_cents(new.cost)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
+    check_pet_exists(session, new.pet_id)
     appointment = Appointment(
         pet_id=new.pet_id,
         scheduled_at=new.scheduled_at,
@@ -172,6 +181,7 @@ def update_appointment(
         cost_cents = to_cents(new.cost)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
+    check_pet_exists(session, new.pet_id)
     appointment.pet_id = new.pet_id
     appointment.scheduled_at = new.scheduled_at
     appointment.vet_name = new.vet_name
