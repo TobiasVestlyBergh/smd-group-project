@@ -152,6 +152,29 @@ Adds 2 owners, 3 pets, and appointments, health records and medications with cos
 
 To start from an empty database, delete `petcare.db` (local) or run `docker compose down -v` (Docker).
 
+## Architecture
+
+```
+GitHub repository (main)
+   │ every merge
+   ▼
+GitHub Actions: checks → images → deploy
+   │ builds and pushes the api and web images
+   ▼
+Azure Container Registry (petcareg9)
+   │ both Container Apps pull their image from here
+   ▼
+Browser ──▶ petcare-web (Container App, nginx: the pages)
+               │ the pages call the API (API_BASE)
+               ▼
+            petcare-api (Container App, FastAPI: 5 modules)
+               │ DATABASE_URL (a secret)
+               ▼
+            Azure SQL Database petcare (serverless, server petcare-sql-g9)
+
+All resources are in the resource group rg-smd-g9, region westeurope.
+```
+
 ## Azure
 
 The application is live at **https://petcare-web.bravepebble-c1cf1783.westeurope.azurecontainerapps.io** (the API is at https://petcare-api.bravepebble-c1cf1783.westeurope.azurecontainerapps.io/docs). The first request after a while can take up to a minute: the apps and the database wake up.
