@@ -275,7 +275,7 @@ From then on, every merge into `main` builds both images and deploys them (jobs 
 | Logs of the environment `petcare-env` | a few cents for the logs of a small app |
 | Managed identities and resource group | nothing |
 
-We check the real figures in the portal, in **Cost Management → Cost analysis** for `rg-smd-g9`. When the course is over, the resources above can be deleted one by one; the resource group itself belongs to the instructor.table
+We check the real figures in the portal, in **Cost Management → Cost analysis** for `rg-smd-g9`. When the course is over, the resources above can be deleted one by one; the resource group itself belongs to the instructor.
 
 ## Remaining Milestones
 
