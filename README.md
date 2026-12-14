@@ -154,14 +154,19 @@ To start from an empty database, delete `petcare.db` (local) or run `docker comp
 
 ## Azure
 
+The application is live at **https://petcare-web.bravepebble-c1cf1783.westeurope.azurecontainerapps.io** (the API is at https://petcare-api.bravepebble-c1cf1783.westeurope.azurecontainerapps.io/docs). The first request after a while can take up to a minute: the apps and the database wake up.
+
 The team's Azure resources live in the resource group `rg-smd-g9` (created by the instructor in IE's subscription). The values come from `~/smd/azure.sh`, which is kept outside the repository:
 
     LOCATION=westeurope
     RG=rg-smd-g9
     ACR=petcareg9
     GH_REPO=TobiasVestlyBergh/smd-group-project
+    SQL_SERVER=petcare-sql-g9
+    DB_PASSWORD_FILE=~/smd/db-password
+    ACR_PASSWORD_FILE=~/smd/acr-password
 
-Load them in every new terminal with `source ~/smd/azure.sh`.
+Load them in every new terminal with `source ~/smd/azure.sh`. The two password files are created by the commands below and are never committed or printed.
 
 1. Sign in and check the subscription:
 
@@ -170,23 +175,107 @@ Load them in every new terminal with `source ~/smd/azure.sh`.
 
 2. Check that the providers are registered (they were already registered in IE's subscription):
 
-        for p in Microsoft.ContainerRegistry Microsoft.App Microsoft.OperationalInsights Microsoft.DBforPostgreSQL Microsoft.ManagedIdentity; do echo "$p: $(az provider show --namespace $p --query registrationState --output tsv)"; done
+        for p in Microsoft.ContainerRegistry Microsoft.App Microsoft.OperationalInsights Microsoft.DBforPostgreSQL Microsoft.ManagedIdentity Microsoft.Sql; do echo "$p: $(az provider show --namespace $p --query registrationState --output tsv)"; done
 
 3. The resource group already exists, so check it instead of creating it:
 
         az group show --name "$RG" --output table
 
-4. Create the registry (Basic tier, about USD 5 a month):
+4. Create the registry (Basic tier):
 
         az acr check-name --name "$ACR" --output table
         az acr create --resource-group "$RG" --name "$ACR" --sku Basic --output table
 
-5. Sign in to the registry, then build the API image for `linux/amd64` and push it:
+5. Sign in to the registry, then build the first API image for `linux/amd64` by hand and push it (after this, the workflow pushes the images):
 
         az acr login --name "$ACR"
         docker build --platform linux/amd64 -t "$ACR.azurecr.io/petcare-api:manual" .
         docker push "$ACR.azurecr.io/petcare-api:manual"
         az acr repository show-tags --name "$ACR" --repository petcare-api --output table
+
+6. The database: an Azure SQL Database in the serverless tier, inside the free monthly amount, paused after an hour without connections. The password is generated into a file that only you can read:
+
+        echo "Db-$(openssl rand -hex 12)" > "$DB_PASSWORD_FILE"
+        chmod 600 "$DB_PASSWORD_FILE"
+        az sql server create --resource-group "$RG" --name "$SQL_SERVER" --location "$LOCATION" \
+          --admin-user petcare --admin-password "$(cat "$DB_PASSWORD_FILE")" --output none
+        az sql server firewall-rule create --resource-group "$RG" --server "$SQL_SERVER" \
+          --name allow-azure --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0 --output none
+        az sql db create --resource-group "$RG" --server "$SQL_SERVER" --name petcare \
+          --edition GeneralPurpose --family Gen5 --capacity 2 --compute-model Serverless \
+          --use-free-limit --free-limit-exhaustion-behavior AutoPause --auto-pause-delay 60 \
+          --query "{name:name, tier:currentSku.name, status:status, free:useFreeLimit}" --output table
+
+7. The identity of the workflow: the instructor created `smd-g9-github` with Contributor on the resource group, so we only read its client ID and add federated credentials for the branch `main` (by name and by numeric IDs):
+
+        CLIENT_ID=$(az identity show --resource-group "$RG" --name smd-g9-github --query clientId --output tsv)
+        SUBJECT_NAMES="repo:${GH_REPO}:ref:refs/heads/main"
+        SUBJECT_IDS=$(gh api "repos/${GH_REPO}" --jq '"repo:\(.owner.login)@\(.owner.id)/\(.name)@\(.id):ref:refs/heads/main"')
+        az identity federated-credential create --resource-group "$RG" --identity-name smd-g9-github \
+          --name github-main-names --subject "$SUBJECT_NAMES" \
+          --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange --output none
+        az identity federated-credential create --resource-group "$RG" --identity-name smd-g9-github \
+          --name github-main-ids --subject "$SUBJECT_IDS" \
+          --issuer https://token.actions.githubusercontent.com --audiences api://AzureADTokenExchange --output none
+
+8. The settings of the workflow on GitHub (three secrets and two variables):
+
+        gh secret set AZURE_CLIENT_ID --repo "$GH_REPO" --body "$CLIENT_ID"
+        gh secret set AZURE_TENANT_ID --repo "$GH_REPO" --body "$(az account show --query tenantId --output tsv)"
+        gh secret set AZURE_SUBSCRIPTION_ID --repo "$GH_REPO" --body "$(az account show --query id --output tsv)"
+        gh variable set ACR_NAME --repo "$GH_REPO" --body "$ACR"
+        gh variable set RESOURCE_GROUP --repo "$GH_REPO" --body "$RG"
+
+9. The environment of the two Container Apps:
+
+        az containerapp env create --name petcare-env --resource-group "$RG" --location "$LOCATION" --output none
+
+10. How the apps pull the images. The lab gives an identity (`petcare-apps`) the role AcrPull on the registry, but our student accounts can't assign roles (`AuthorizationFailed` on `Microsoft.Authorization/roleAssignments/write`). So the apps pull with the registry's admin user; Azure keeps its password as a Container App secret. The identity is created anyway, ready for AcrPull if it is granted later:
+
+        az identity create --resource-group "$RG" --name petcare-apps --output none
+        az acr update --name "$ACR" --admin-enabled true --output none
+        az acr credential show --name "$ACR" --query "passwords[0].value" --output tsv > "$ACR_PASSWORD_FILE"
+        chmod 600 "$ACR_PASSWORD_FILE"
+
+11. The API: the image of the latest commit pushed by the workflow, a public address on port 8000, zero replicas when idle, and the database URL as a secret:
+
+        TAG=$(az acr repository show-tags --name "$ACR" --repository petcare-api --orderby time_desc --top 1 --output tsv)
+        DATABASE_URL="mssql+pymssql://petcare:$(cat "$DB_PASSWORD_FILE")@$SQL_SERVER.database.windows.net/petcare"
+        az containerapp create --name petcare-api --resource-group "$RG" --environment petcare-env \
+          --image "$ACR.azurecr.io/petcare-api:$TAG" \
+          --registry-server "$ACR.azurecr.io" --registry-username "$ACR" --registry-password "$(cat "$ACR_PASSWORD_FILE")" \
+          --ingress external --target-port 8000 --min-replicas 0 --max-replicas 1 --cpu 0.25 --memory 0.5Gi \
+          --secrets database-url="$DATABASE_URL" \
+          --env-vars DATABASE_URL=secretref:database-url \
+          --output none
+        API_URL=https://$(az containerapp show --name petcare-api --resource-group "$RG" --query properties.configuration.ingress.fqdn --output tsv)
+        curl "$API_URL/api/pets/"
+
+12. The web page, with `API_BASE` pointing to the API, and then the page's origin allowed on the API:
+
+        az containerapp create --name petcare-web --resource-group "$RG" --environment petcare-env \
+          --image "$ACR.azurecr.io/petcare-web:$TAG" \
+          --registry-server "$ACR.azurecr.io" --registry-username "$ACR" --registry-password "$(cat "$ACR_PASSWORD_FILE")" \
+          --ingress external --target-port 80 --min-replicas 0 --max-replicas 1 --cpu 0.25 --memory 0.5Gi \
+          --env-vars API_BASE="$API_URL/api" \
+          --output none
+        WEB_URL=https://$(az containerapp show --name petcare-web --resource-group "$RG" --query properties.configuration.ingress.fqdn --output tsv)
+        az containerapp update --name petcare-api --resource-group "$RG" --set-env-vars CORS_ORIGINS="$WEB_URL" --output none
+        curl "$WEB_URL/config.js"
+
+From then on, every merge into `main` builds both images and deploys them (jobs `images` and `deploy` in `.github/workflows/ci.yml`).
+
+### Deployment costs
+
+| Resource | Cost |
+| --- | --- |
+| Container Registry `petcareg9` (Basic) | about USD 5 a month (about USD 0.17 a day), used or not: the only resource that really costs |
+| Azure SQL Database `petcare` (serverless, free amount) | nothing while it stays inside the free monthly amount; it pauses when nobody uses it |
+| Container Apps `petcare-api` and `petcare-web` (minimum 0 replicas) | nothing without requests: the monthly free amount of requests and compute covers the project |
+| Logs of the environment `petcare-env` | a few cents for the logs of a small app |
+| Managed identities and resource group | nothing |
+
+We check the real figures in the portal, in **Cost Management → Cost analysis** for `rg-smd-g9`. When the course is over, the resources above can be deleted one by one; the resource group itself belongs to the instructor.table
 
 ## Remaining Milestones
 
