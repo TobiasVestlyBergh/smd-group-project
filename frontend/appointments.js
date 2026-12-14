@@ -3,6 +3,8 @@ const tableBody = document.querySelector("#appointments tbody");
 const filterForm = document.querySelector("#filter");
 const newForm = document.querySelector("#new-appointment");
 const updateForm = document.querySelector("#update-appointment");
+const upcomingBody = document.querySelector("#upcoming tbody");
+const costsBody = document.querySelector("#costs tbody");
 
 function showMessage(text, isError = false) {
   message.textContent = text;
@@ -41,9 +43,66 @@ async function loadAppointments(petId = "") {
   }
 }
 
+function addRow(body, values, amountColumns) {
+  const row = document.createElement("tr");
+  values.forEach((value, index) => {
+    const cell = document.createElement("td");
+    cell.textContent = value;
+    if (amountColumns.includes(index)) {
+      cell.className = "amount";
+    }
+    row.append(cell);
+  });
+  body.append(row);
+}
+
+function addEmptyRow(body, columns, text) {
+  const row = document.createElement("tr");
+  const cell = document.createElement("td");
+  cell.colSpan = columns;
+  cell.textContent = text;
+  row.append(cell);
+  body.append(row);
+}
+
+async function loadUpcoming(petId = "") {
+  const path = petId
+    ? `/appointments/upcoming?pet_id=${petId}`
+    : "/appointments/upcoming";
+  const appointments = await callApi(path);
+  upcomingBody.replaceChildren();
+  if (appointments.length === 0) {
+    addEmptyRow(upcomingBody, 5, "No upcoming appointments");
+  }
+  for (const appointment of appointments) {
+    const values = [
+      appointment.scheduled_at,
+      appointment.pet_id,
+      appointment.vet_name,
+      appointment.reason,
+      appointment.cost ?? "—",
+    ];
+    addRow(upcomingBody, values, [4]);
+  }
+}
+
+async function loadCosts() {
+  const costs = await callApi("/appointments/costs");
+  costsBody.replaceChildren();
+  if (costs.length === 0) {
+    addEmptyRow(costsBody, 3, "No appointments yet");
+  }
+  for (const pet of costs) {
+    addRow(costsBody, [pet.pet_id, pet.appointments, pet.total], [1, 2]);
+  }
+}
+
 async function refresh() {
   try {
-    await loadAppointments(new FormData(filterForm).get("pet_id"));
+    const petId = new FormData(filterForm).get("pet_id");
+    await loadAppointments(petId);
+    await loadUpcoming(petId);
+    await loadCosts();
   } catch (error) {
     showMessage(error.message, true);
   }

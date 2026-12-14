@@ -47,6 +47,38 @@
     </section>
 
     <section>
+      <h2>Upcoming appointments</h2>
+      <p>From now on, earliest first (uses the pet filter above).</p>
+      <table id="upcoming">
+        <thead>
+          <tr>
+            <th>Date and time</th>
+            <th>Pet</th>
+            <th>Vet</th>
+            <th>Reason</th>
+            <th class="amount">Cost</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Costs per pet</h2>
+      <p>Number of appointments and total fees of every pet.</p>
+      <table id="costs">
+        <thead>
+          <tr>
+            <th>Pet</th>
+            <th class="amount">Appointments</th>
+            <th class="amount">Total</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section>
       <h2>New appointment</h2>
       <form id="new-appointment">
         <label>Pet id <input name="pet_id" type="number" min="1" required></label>
